@@ -2,7 +2,7 @@
 
 **Entrega:** jueves 3 de diciembre de 2026 · 
 
-**Equipo:** A, B, C
+**Equipo:** Jenny A, B, C
 
 ## Reparto de responsabilidades
 
@@ -29,8 +29,8 @@ Cada persona entrena **≥ 3 combinaciones de hiperparámetros** de su modelo (r
 
 | # | Fecha | Quién | Tarea | Con qué | Para qué | ✔ |
 |---|---|---|---|---|---|---|
-| 1 | 21 nov | A | Crear `requirements.txt` y entorno virtual común | Python 3.11, PyTorch, Lightning, Hydra, wandb, scikit-learn | Que los 3 trabajen con las mismas versiones | [x] |
-| 2 | 21 nov | B | Descargar MVTec AD y elegir las 10 clases (mezcla de objetos y texturas) | MVTec AD, `src/data/prepare_mvtec.py` → `data/processed/mvtec_224/` (hecho por A) | Tener un dataset común y fijo para todo el proyecto | [x] |
+| 1 | 21 nov | A | Crear `requirements.txt` y entorno virtual común | Python 3.11, PyTorch, Lightning, Hydra, wandb, scikit-learn | Que los 3 trabajen con las mismas versiones | [✔] |
+| 2 | 21 nov | A | Descargar MVTec AD y elegir las 10 clases (mezcla de objetos y texturas) | MVTec AD, `src/data/prepare_mvtec.py` → `data/processed/mvtec_224/`| Tener un dataset común y fijo para todo el proyecto | [✔] |
 | 3 | 21 nov | C | Crear proyecto W&B compartido y `conf/logger/wandb.yaml` | wandb, Hydra | Registrar todos los experimentos en un solo lugar | [ ] |
 | 4 | 22 nov | A | Crear `conf/config.yaml` (defaults list) y `conf/trainer/default.yaml` (épocas, batch, lr, seed, early stopping) | Hydra | Separar hiperparámetros de modelo, entrenamiento y logging | [ ] |
 | 5 | 22 nov | B | Implementar `MVTecDataModule` (train/val solo `good`, test con `good` + defectos y etiqueta `is_anomaly`) | `LightningDataModule`, torchvision (224×224, normalización ImageNet) | Carga de datos reproducible y sin fuga de anomalías al entrenamiento | [ ] |
