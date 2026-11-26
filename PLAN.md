@@ -8,9 +8,11 @@
 
 | Persona | Dueño de | Rúbrica principal |
 |---|---|---|
-| **A** | Esqueleto Hydra + backbone ResNet (conv1–conv3_x) + **Modelo A (scratch)** + detector Mahalanobis | CNN (15), Evaluación con embeddings (10) |
-| **B** | DataModule MVTec + Teacher ResNet-18 + **Modelo B (destilado)** + comparación de eficiencia | CNN (15), Comparación mejores modelos (10) |
-| **C** | W&B + utilidades + **Modelo C (U-Net AE)** + DBSCAN / PCA / t-SNE | Autoencoder (10), DBSCAN (10) |
+| **A** | Base del proyecto (entorno, dataset, Hydra, W&B, DataModule, utilidades, `train.py`) + backbone ResNet (conv1–conv3_x) + **Modelo A (scratch)** + comparación final de modelos | CNN (15), Comparación mejores modelos (10) |
+| **B** | Exploración del dataset + Teacher ResNet-18 + **Modelo B (destilado)** + detector Mahalanobis + umbrales + discusión y conclusiones | CNN (15), Evaluación con embeddings (10) |
+| **C** | Prueba de humo + **Modelo C (U-Net AE)** + extracción de embeddings/scores de A, B, C + DBSCAN / PCA / t-SNE + empaquetado | Autoencoder (10), DBSCAN (10) |
+
+Rebalanceo (26 nov): A tomó las tareas 2, 3, 5 y 6 → B recibe 22 y 34, C recibe 25 y 37 (13 tareas cada uno).
 
 Cada persona entrena **≥ 3 combinaciones de hiperparámetros** de su modelo (rúbrica: diseño experimental, 15) y redacta las secciones del informe de su parte (rúbrica: informe, 20).
 
@@ -34,8 +36,8 @@ Cada persona entrena **≥ 3 combinaciones de hiperparámetros** de su modelo (r
 | 3 | 21 nov | A | Crear proyecto W&B compartido y `conf/logger/wandb.yaml` | wandb, Hydra | Registrar todos los experimentos en un solo lugar | ✅ |
 | 4 | 22 nov | A | Crear `conf/config.yaml` (defaults list) y `conf/trainer/default.yaml` (épocas, batch, lr, seed, early stopping) | Hydra | Separar hiperparámetros de modelo, entrenamiento y logging | ✅ |
 | 5 | 22 nov | A | Implementar `MVTecDataModule` (train/val solo `good`, test con `good` + defectos y etiqueta `is_anomaly`) | `LightningDataModule`, torchvision (224×224, normalización ImageNet) | Carga de datos reproducible y sin fuga de anomalías al entrenamiento | ✅ |
-| 6 | 22 nov | C | Utilidades: callbacks (`EarlyStopping`, `ModelCheckpoint`), `set_seed`, `extract_embeddings()` | Lightning callbacks, `src/utils/` | Reutilizar lo mismo en los 3 modelos | [ ] |
-| 7 | 23 nov | A | Script `src/train.py` que instancia datamodule, modelo, trainer y logger desde la config | Hydra `instantiate`, Lightning `Trainer` | Lanzar cualquier experimento desde el notebook con overrides | [ ] |
+| 6 | 22 nov | A | Utilidades: callbacks (`EarlyStopping`, `ModelCheckpoint`), `set_seed`, `extract_embeddings()` | Lightning callbacks, `src/utils/` | Reutilizar lo mismo en los 3 modelos | ✅ |
+| 7 | 23 nov | A | Script `src/train.py` que instancia datamodule, modelo, trainer y logger desde la config | Hydra `instantiate`, Lightning `Trainer` | Lanzar cualquier experimento desde el notebook con overrides (`run()`, `sweep()`) | ✅ |
 | 8 | 23 nov | B | Notebook `00_exploracion.ipynb`: conteo por clase, ejemplos `good` vs defecto | matplotlib, pandas | Conocer el dataset y obtener figuras para el informe | [ ] |
 | 9 | 23 nov | C | Prueba de humo del pipeline completo con un modelo dummy | `fast_dev_run=True`, W&B | Detectar errores de integración antes de entrenar en serio | [ ] |
 
@@ -60,10 +62,10 @@ Cada persona entrena **≥ 3 combinaciones de hiperparámetros** de su modelo (r
 
 | # | Fecha | Quién | Tarea | Con qué | Para qué | ✔ |
 |---|---|---|---|---|---|---|
-| 22 | 28 nov | A | `src/anomaly/mahalanobis.py`: μ, Σ (con regularización/Ledoit-Wolf), distancia y umbral por percentil sobre val `good` | NumPy, scikit-learn `LedoitWolf` | Detector de anomalías basado en embeddings | [ ] |
+| 22 | 28 nov | B | `src/anomaly/mahalanobis.py`: μ, Σ (con regularización/Ledoit-Wolf), distancia y umbral por percentil sobre val `good` | NumPy, scikit-learn `LedoitWolf` | Detector de anomalías basado en embeddings | [ ] |
 | 23 | 28 nov | B | Comparar A vs B: accuracy, nº parámetros, tiempo de inferencia, teacher vs student | `torchinfo`, `time`, W&B | Validar la hipótesis del destilado (eficiencia vs desempeño) | [ ] |
 | 24 | 28 nov | C | `src/anomaly/reconstruction.py`: score por error de reconstrucción y distancia euclidiana | PyTorch, NumPy | Estrategia alternativa de detección para el Modelo C | [ ] |
-| 25 | 29 nov | A | Notebook `04_anomalias.ipynb`: extraer embeddings de los mejores A, B, C y calcular scores en test | `extract_embeddings()`, `outputs/embeddings/` | Tener los scores de los 3 modelos en un mismo formato | [ ] |
+| 25 | 29 nov | C | Notebook `04_anomalias.ipynb`: extraer embeddings de los mejores A, B, C y calcular scores en test | `extract_embeddings()`, `outputs/embeddings/` | Tener los scores de los 3 modelos en un mismo formato | [ ] |
 | 26 | 29 nov | B | Estudio de umbral (percentiles 90/95/99) y métricas AUROC, F1, precisión, recall, matriz de confusión por clase | scikit-learn metrics | Definir cómo se clasifica anomalía vs normal | [ ] |
 | 27 | 29 nov | C | Script `src/clustering/dbscan.py`: PCA y t-SNE + búsqueda de `eps` / `min_samples` (k-distance plot) | scikit-learn `PCA`, `TSNE`, `DBSCAN` | Preparar el análisis de outliers no supervisado | [ ] |
 | 28 | 30 nov | A | Tabla comparativa final de detección + curvas ROC de A, B y C; elegir el mejor modelo | matplotlib, pandas | Comparación de mejores modelos (rúbrica) | [ ] |
@@ -77,10 +79,10 @@ Cada persona entrena **≥ 3 combinaciones de hiperparámetros** de su modelo (r
 | 31 | 1 dic | A | Informe: introducción, marco teórico (ResNet, destilado, Mahalanobis) y metodología de Modelos A/B | LaTeX (formato IEEE) | Calidad de informe científico | [ ] |
 | 32 | 1 dic | B | Informe: diseño experimental, hiperparámetros probados y resultados A vs B | LaTeX, tablas de W&B | Documentar experimentos y la hipótesis | [ ] |
 | 33 | 1 dic | C | Informe: autoencoder U-Net, reconstrucciones y análisis DBSCAN/PCA/t-SNE | LaTeX, figuras | Documentar Modelo C y clustering | [ ] |
-| 34 | 2 dic | A | Discusión y conclusiones (¿se cumple la hipótesis del destilado?) | Resultados de fases 2–3 | Cerrar el informe con conclusiones sólidas | [ ] |
+| 34 | 2 dic | B | Discusión y conclusiones (¿se cumple la hipótesis del destilado?) | Resultados de fases 2–3 | Cerrar el informe con conclusiones sólidas | [ ] |
 | 35 | 2 dic | B | Ejecutar todos los notebooks de inicio a fin con outputs visibles | Jupyter "Restart & Run All" | El informe se verifica contra los notebooks | [ ] |
 | 36 | 2 dic | C | Revisión cruzada del informe: referencias, numeración de figuras/tablas, ortografía | LaTeX, BibTeX | Evitar que el trabajo se considere incompleto | [ ] |
-| 37 | 3 dic | A | Empaquetar el entregable (conf/, src/, notebooks/, informe PDF) | zip | Entregar todos los archivos usados | [ ] |
+| 37 | 3 dic | C | Empaquetar el entregable (conf/, src/, notebooks/, informe PDF) | zip | Entregar todos los archivos usados | [ ] |
 | 38 | 3 dic | B | Verificar cada punto de la rúbrica contra el entregable | Tabla I de la rúbrica | No perder puntos por omisiones | [ ] |
 | 39 | 3 dic | C | Probar reproducibilidad desde una copia limpia (instalar + `fast_dev_run`) | `requirements.txt`, Hydra | Garantizar que el proyecto corre fuera de nuestras máquinas | [ ] |
 

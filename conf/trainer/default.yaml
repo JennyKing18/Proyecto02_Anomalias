@@ -3,8 +3,9 @@
 #
 # Convención para TODOS los LightningModule del equipo:
 #   - registrar la pérdida de validación como "val/loss" (EarlyStopping y Checkpoint la vigilan)
-#   - recibir `optimizer` (y `scheduler`, puede ser null) como funciones parciales y usarlas en
-#     configure_optimizers:  opt = self.hparams.optimizer(params=self.parameters())
+#   - recibir `optimizer` (y `scheduler`, puede ser null) como funciones parciales (src/train.py
+#     se las pasa), guardarlas con save_hyperparameters(ignore=["optimizer", "scheduler"]) y
+#     usarlas en configure_optimizers:  opt = self.optimizer(params=self.parameters())
 
 trainer:
   _target_: lightning.pytorch.Trainer
@@ -32,7 +33,7 @@ callbacks:
     verbose: true
   model_checkpoint:
     _target_: lightning.pytorch.callbacks.ModelCheckpoint
-    dirpath: ${paths.ckpt_dir}/${hydra:runtime.choices.model}
+    dirpath: ${hydra:runtime.output_dir}/checkpoints   # cada corrida guarda sus propios checkpoints
     filename: "{epoch:02d}-{val/loss:.4f}"
     auto_insert_metric_name: false
     monitor: val/loss
