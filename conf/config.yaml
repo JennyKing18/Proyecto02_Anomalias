@@ -4,7 +4,7 @@ defaults:
   - data: mvtec
   - optional model: cnn_scratch
   - trainer: default
-  - optional logger: wandb
+  - logger: wandb          # obligatorio: todo run se registra en W&B
   - _self_
 
 seed: 42
@@ -13,20 +13,13 @@ seed: 42
 paths:
   root: ${oc.env:PROJECT_ROOT,.}
   data_dir: ${paths.root}/data/processed/mvtec_224
-  output_dir: ${paths.root}/outputs
-  ckpt_dir: ${paths.output_dir}/checkpoints
-  embeddings_dir: ${paths.output_dir}/embeddings
-  figures_dir: ${paths.output_dir}/figures
 
 # Etapas a ejecutar
 train: true
 test: true
 
+# No hay runs locales: src/train.py usa una carpeta temporal que se borra al terminar.
+# Métricas, config, checkpoints (artifacts) y gráficos quedan en W&B.
 hydra:
-  run:
-    dir: ${paths.output_dir}/runs/${now:%Y-%m-%d_%H-%M-%S}_${hydra:runtime.choices.model}
-  sweep:
-    dir: ${paths.output_dir}/multirun/${now:%Y-%m-%d_%H-%M-%S}_${hydra:runtime.choices.model}
-    subdir: ${hydra.job.num}_${hydra.job.override_dirname}
   job:
     chdir: false

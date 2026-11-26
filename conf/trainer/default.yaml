@@ -33,13 +33,13 @@ callbacks:
     verbose: true
   model_checkpoint:
     _target_: lightning.pytorch.callbacks.ModelCheckpoint
-    dirpath: ${hydra:runtime.output_dir}/checkpoints   # cada corrida guarda sus propios checkpoints
+    dirpath: ${hydra:runtime.output_dir}/checkpoints   # temporal; se sube a W&B como artifact
     filename: "{epoch:02d}-{val/loss:.4f}"
     auto_insert_metric_name: false
     monitor: val/loss
     mode: min
     save_top_k: 1
-    save_last: true
+    save_last: false
   lr_monitor:
     _target_: lightning.pytorch.callbacks.LearningRateMonitor
     logging_interval: epoch

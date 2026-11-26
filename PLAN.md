@@ -8,11 +8,11 @@
 
 | Persona | Dueño de | Rúbrica principal |
 |---|---|---|
-| **A** | Base del proyecto (entorno, dataset, Hydra, W&B, DataModule, utilidades, `train.py`) + backbone ResNet (conv1–conv3_x) + **Modelo A (scratch)** + comparación final de modelos | CNN (15), Comparación mejores modelos (10) |
-| **B** | Exploración del dataset + Teacher ResNet-18 + **Modelo B (destilado)** + detector Mahalanobis + umbrales + discusión y conclusiones | CNN (15), Evaluación con embeddings (10) |
-| **C** | Prueba de humo + **Modelo C (U-Net AE)** + extracción de embeddings/scores de A, B, C + DBSCAN / PCA / t-SNE + empaquetado | Autoencoder (10), DBSCAN (10) |
+| **A** | Base del proyecto (entorno, dataset, Hydra, W&B, DataModule, utilidades, `train.py`, exploración, prueba de humo) + backbone ResNet (conv1–conv3_x) + **Modelo A (scratch)** | CNN (15), Diseño experimental (15) |
+| **B** | Teacher ResNet-18 + **Modelo B (destilado)** + detector Mahalanobis + umbrales + informe (marco teórico, experimentos, conclusiones) | CNN (15), Evaluación con embeddings (10) |
+| **C** | **Modelo C (U-Net AE)** + extracción de embeddings/scores de A, B, C + comparación final de modelos + DBSCAN / PCA / t-SNE + empaquetado | Autoencoder (10), Comparación mejores modelos (10), DBSCAN (10) |
 
-Rebalanceo (26 nov): A tomó las tareas 2, 3, 5 y 6 → B recibe 22 y 34, C recibe 25 y 37 (13 tareas cada uno).
+Rebalanceo (26 nov): A tomó las tareas 2, 3, 5, 6 y 8 → B recibe 22, 31 y 34; C recibe 25, 28 y 37. La tarea 9 (prueba de humo) se eliminó. Quedan A 12, B 13, C 13 tareas.
 
 Cada persona entrena **≥ 3 combinaciones de hiperparámetros** de su modelo (rúbrica: diseño experimental, 15) y redacta las secciones del informe de su parte (rúbrica: informe, 20).
 
@@ -22,6 +22,7 @@ Cada persona entrena **≥ 3 combinaciones de hiperparámetros** de su modelo (r
 - Clasificador A/B: clasifica entre las **10 clases** de MVTec usando únicamente imágenes `good`.
 - Todo LightningModule redefine `training_step`, `validation_step`, `test_step`, `configure_optimizers`.
 - Todo entrenamiento usa `EarlyStopping` y se registra en W&B.
+- **Nada de runs locales:** métricas, config, checkpoints (artifact `model-<run_id>:best`) y **todos los gráficos significativos** van a W&B (`log_figure`, `log_table`, `init_run`, `load_model` en `src/utils/wandb_utils.py`). La API key va en `.env` (ver `.env.example`, nunca se sube a git).
 - La ejecución del entrenamiento va en **Jupyter Notebook**; el código auxiliar en `src/`.
 - Cada modelo expone un método para obtener el **embedding** (salida conv / bottleneck).
 
@@ -38,8 +39,7 @@ Cada persona entrena **≥ 3 combinaciones de hiperparámetros** de su modelo (r
 | 5 | 22 nov | A | Implementar `MVTecDataModule` (train/val solo `good`, test con `good` + defectos y etiqueta `is_anomaly`) | `LightningDataModule`, torchvision (224×224, normalización ImageNet) | Carga de datos reproducible y sin fuga de anomalías al entrenamiento | ✅ |
 | 6 | 22 nov | A | Utilidades: callbacks (`EarlyStopping`, `ModelCheckpoint`), `set_seed`, `extract_embeddings()` | Lightning callbacks, `src/utils/` | Reutilizar lo mismo en los 3 modelos | ✅ |
 | 7 | 23 nov | A | Script `src/train.py` que instancia datamodule, modelo, trainer y logger desde la config | Hydra `instantiate`, Lightning `Trainer` | Lanzar cualquier experimento desde el notebook con overrides (`run()`, `sweep()`) | ✅ |
-| 8 | 23 nov | B | Notebook `00_exploracion.ipynb`: conteo por clase, ejemplos `good` vs defecto | matplotlib, pandas | Conocer el dataset y obtener figuras para el informe | [ ] |
-| 9 | 23 nov | C | Prueba de humo del pipeline completo con un modelo dummy | `fast_dev_run=True`, W&B | Detectar errores de integración antes de entrenar en serio | [ ] |
+| 8 | 23 nov | A | Notebook `00_exploracion.ipynb`: conteo por clase, ejemplos `good` vs defecto, tamaño de defectos, aumentos | matplotlib, pandas → `report/figures/` | Conocer el dataset y obtener figuras para el informe | ✅ |
 
 ### Fase 2 — Modelos y entrenamientos (24–27 nov)
 
@@ -54,7 +54,7 @@ Cada persona entrena **≥ 3 combinaciones de hiperparámetros** de su modelo (r
 | 16 | 26 nov | A | Entrenar Modelo A con ≥ 3 combinaciones (lr, batch, weight decay) | Hydra multirun (`-m`), W&B | Cumplir diseño experimental y no quedarse con la 1.ª combinación | [ ] |
 | 17 | 26 nov | B | `DistilledStudent` (LightningModule) con la pérdida de destilado + `conf/model/cnn_distill.yaml` | Lightning, teacher congelado | Modelo B = student con la misma arquitectura que A | [ ] |
 | 18 | 26 nov | C | Entrenar Modelo C con ≥ 3 combinaciones (dimensión de *z*, lr, profundidad) | Hydra multirun, W&B | Elegir el mejor autoencoder | [ ] |
-| 19 | 27 nov | A | Analizar curvas train/val del Modelo A, overfitting y elegir mejor checkpoint | W&B, `outputs/checkpoints/` | Sección de modelos base del informe | [ ] |
+| 19 | 27 nov | A | Analizar curvas train/val del Modelo A, overfitting y elegir mejor checkpoint | W&B (curvas + artifact `model-<run_id>:best`) | Sección de modelos base del informe | [ ] |
 | 20 | 27 nov | B | Entrenar Modelo B con ≥ 3 combinaciones (*T*, α, lr) | Hydra multirun, W&B | Elegir el mejor modelo destilado | [ ] |
 | 21 | 27 nov | C | Analizar curvas y reconstrucciones del Modelo C, elegir mejor checkpoint | W&B, matplotlib | Sección de reconstrucción del informe | [ ] |
 
@@ -65,18 +65,18 @@ Cada persona entrena **≥ 3 combinaciones de hiperparámetros** de su modelo (r
 | 22 | 28 nov | B | `src/anomaly/mahalanobis.py`: μ, Σ (con regularización/Ledoit-Wolf), distancia y umbral por percentil sobre val `good` | NumPy, scikit-learn `LedoitWolf` | Detector de anomalías basado en embeddings | [ ] |
 | 23 | 28 nov | B | Comparar A vs B: accuracy, nº parámetros, tiempo de inferencia, teacher vs student | `torchinfo`, `time`, W&B | Validar la hipótesis del destilado (eficiencia vs desempeño) | [ ] |
 | 24 | 28 nov | C | `src/anomaly/reconstruction.py`: score por error de reconstrucción y distancia euclidiana | PyTorch, NumPy | Estrategia alternativa de detección para el Modelo C | [ ] |
-| 25 | 29 nov | C | Notebook `04_anomalias.ipynb`: extraer embeddings de los mejores A, B, C y calcular scores en test | `extract_embeddings()`, `outputs/embeddings/` | Tener los scores de los 3 modelos en un mismo formato | [ ] |
+| 25 | 29 nov | C | Notebook `04_anomalias.ipynb`: extraer embeddings de los mejores A, B, C y calcular scores en test | `load_model()` desde W&B, `extract_embeddings()`, `log_figure()` | Tener los scores de los 3 modelos en un mismo formato | [ ] |
 | 26 | 29 nov | B | Estudio de umbral (percentiles 90/95/99) y métricas AUROC, F1, precisión, recall, matriz de confusión por clase | scikit-learn metrics | Definir cómo se clasifica anomalía vs normal | [ ] |
 | 27 | 29 nov | C | Script `src/clustering/dbscan.py`: PCA y t-SNE + búsqueda de `eps` / `min_samples` (k-distance plot) | scikit-learn `PCA`, `TSNE`, `DBSCAN` | Preparar el análisis de outliers no supervisado | [ ] |
-| 28 | 30 nov | A | Tabla comparativa final de detección + curvas ROC de A, B y C; elegir el mejor modelo | matplotlib, pandas | Comparación de mejores modelos (rúbrica) | [ ] |
-| 29 | 30 nov | B | Generar figuras/tablas finales de eficiencia y desempeño para el informe | matplotlib, `report/figures/` | Material visual listo para el informe | [ ] |
+| 28 | 30 nov | C | Tabla comparativa final de detección + curvas ROC de A, B y C; elegir el mejor modelo | matplotlib, pandas | Comparación de mejores modelos (rúbrica) | [ ] |
+| 29 | 30 nov | B | Generar figuras/tablas finales de eficiencia y desempeño para el informe | matplotlib → W&B (`log_figure`, `log_table`) | Material visual listo para el informe | [ ] |
 | 30 | 30 nov | C | Aplicar DBSCAN a los embeddings de test del mejor modelo; comparar ruido vs etiquetas reales (PCA vs t-SNE) | Notebook `05_dbscan.ipynb` | Análisis visual y cuantitativo de outliers | [ ] |
 
 ### Fase 4 — Informe y entrega (1–3 dic)
 
 | # | Fecha | Quién | Tarea | Con qué | Para qué | ✔ |
 |---|---|---|---|---|---|---|
-| 31 | 1 dic | A | Informe: introducción, marco teórico (ResNet, destilado, Mahalanobis) y metodología de Modelos A/B | LaTeX (formato IEEE) | Calidad de informe científico | [ ] |
+| 31 | 1 dic | B | Informe: introducción, marco teórico (ResNet, destilado, Mahalanobis) y metodología de Modelos A/B | LaTeX (formato IEEE) | Calidad de informe científico | [ ] |
 | 32 | 1 dic | B | Informe: diseño experimental, hiperparámetros probados y resultados A vs B | LaTeX, tablas de W&B | Documentar experimentos y la hipótesis | [ ] |
 | 33 | 1 dic | C | Informe: autoencoder U-Net, reconstrucciones y análisis DBSCAN/PCA/t-SNE | LaTeX, figuras | Documentar Modelo C y clustering | [ ] |
 | 34 | 2 dic | B | Discusión y conclusiones (¿se cumple la hipótesis del destilado?) | Resultados de fases 2–3 | Cerrar el informe con conclusiones sólidas | [ ] |
@@ -104,12 +104,10 @@ Proyecto02_Anomalias/
 │   ├── models/          # ResNetStem, ScratchClassifier, DistilledStudent, UNetAutoencoder
 │   ├── anomaly/         # mahalanobis.py, reconstruction.py
 │   ├── clustering/      # dbscan.py (PCA, t-SNE)
-│   └── utils/           # callbacks, seeds, extract_embeddings
+│   ├── train.py         # run() / sweep(): entrena y registra todo en W&B (sin runs locales)
+│   └── utils/           # callbacks, seeds, extract_embeddings, wandb_utils (figuras, tablas, modelos)
 ├── notebooks/           # 00_exploracion … 05_dbscan (entrenamientos se ejecutan aquí)
-├── outputs/
-│   ├── checkpoints/
-│   ├── embeddings/
-│   └── figures/
+├── .env                 # WANDB_API_KEY (no se sube a git; copiar de .env.example)
 └── report/
     └── figures/
 ```

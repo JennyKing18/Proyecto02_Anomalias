@@ -33,6 +33,7 @@ matplotlib>=3.9
 seaborn>=0.13
 
 # Utilidades
+python-dotenv>=1.0       # carga WANDB_API_KEY desde .env
 torchinfo>=1.8
 tqdm>=4.66
 

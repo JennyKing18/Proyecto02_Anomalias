@@ -1,0 +1,12 @@
+clase,train_good,val_good,test_good,test_defecto,tipos_defecto
+bottle,167,42,20,63,3
+cable,179,45,58,92,8
+capsule,175,44,23,109,5
+hazelnut,313,78,40,70,4
+metal_nut,176,44,22,93,4
+pill,214,53,26,141,7
+transistor,170,43,60,40,4
+carpet,224,56,28,89,5
+leather,196,49,32,92,5
+wood,198,49,19,60,5
+TOTAL,2012,503,328,849,50

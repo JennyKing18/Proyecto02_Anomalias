@@ -1,0 +1,18 @@
+# Entorno
+.venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# Salidas de entrenamiento (pesadas; se regeneran)
+outputs/runs/
+outputs/multirun/
+outputs/wandb/
+wandb/
+*.ckpt
+
+# Dataset original sin procesar
+data/raw/
+
+# Secretos
+.env

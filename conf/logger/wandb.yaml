@@ -7,6 +7,6 @@ group: ${hydra:runtime.choices.model}        # agrupa las corridas por modelo en
 job_type: train
 name: ${hydra:runtime.choices.model}_${now:%m%d_%H%M%S}
 tags: ["${hydra:runtime.choices.model}"]
-save_dir: ${paths.output_dir}
-log_model: false        # los checkpoints se guardan localmente (outputs/checkpoints)
+save_dir: ${hydra:runtime.output_dir}    # carpeta temporal (se borra al terminar el run)
+log_model: true         # el mejor checkpoint se sube como artifact `model-<run_id>:best`
 offline: false
