@@ -1,0 +1,12 @@
+# Datos: MVTec (10 clases, preprocesado a 224x224 con src/data/prepare_mvtec.py)
+
+_target_: src.data.datamodule.MVTecDataModule
+data_dir: ${paths.data_dir}
+classes: [bottle, cable, capsule, hazelnut, metal_nut, pill, transistor, carpet, leather, wood]
+img_size: 224              # 128 para pruebas rápidas en CPU
+batch_size: 32
+num_workers: 2             # Windows + Jupyter: si se cuelga, usar 0
+val_split: 0.2             # fracción de train/good usada como validación (solo imágenes normales)
+normalize: imagenet        # media/std de ImageNet (necesario para el teacher ResNet-18)
+augment: true              # flips/rotaciones leves solo en train
+seed: ${seed}

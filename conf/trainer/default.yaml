@@ -1,0 +1,55 @@
+# @package _global_
+# Entrenamiento: Trainer de Lightning + callbacks + optimizador.
+#
+# Convención para TODOS los LightningModule del equipo:
+#   - registrar la pérdida de validación como "val/loss" (EarlyStopping y Checkpoint la vigilan)
+#   - recibir `optimizer` (y `scheduler`, puede ser null) como funciones parciales y usarlas en
+#     configure_optimizers:  opt = self.hparams.optimizer(params=self.parameters())
+
+trainer:
+  _target_: lightning.pytorch.Trainer
+  max_epochs: 50
+  min_epochs: 5
+  accelerator: auto          # cpu en la laptop, gpu en Colab
+  devices: 1
+  precision: 32              # en GPU: trainer.precision=16-mixed
+  log_every_n_steps: 10
+  check_val_every_n_epoch: 1
+  deterministic: false
+  gradient_clip_val: 0.0
+  fast_dev_run: false        # true = 1 batch de train/val/test para probar el pipeline
+  limit_train_batches: 1.0
+  limit_val_batches: 1.0
+  default_root_dir: ${hydra:runtime.output_dir}
+
+callbacks:
+  early_stopping:
+    _target_: lightning.pytorch.callbacks.EarlyStopping
+    monitor: val/loss
+    mode: min
+    patience: 7
+    min_delta: 1.0e-4
+    verbose: true
+  model_checkpoint:
+    _target_: lightning.pytorch.callbacks.ModelCheckpoint
+    dirpath: ${paths.ckpt_dir}/${hydra:runtime.choices.model}
+    filename: "{epoch:02d}-{val/loss:.4f}"
+    auto_insert_metric_name: false
+    monitor: val/loss
+    mode: min
+    save_top_k: 1
+    save_last: true
+  lr_monitor:
+    _target_: lightning.pytorch.callbacks.LearningRateMonitor
+    logging_interval: epoch
+
+optimizer:
+  _target_: torch.optim.AdamW
+  _partial_: true
+  lr: 1.0e-3
+  weight_decay: 1.0e-4
+
+scheduler:
+  _target_: torch.optim.lr_scheduler.CosineAnnealingLR
+  _partial_: true
+  T_max: ${trainer.max_epochs}

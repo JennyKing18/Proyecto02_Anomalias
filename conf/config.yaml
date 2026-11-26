@@ -1,0 +1,32 @@
+# Configuración principal (Hydra)
+
+defaults:
+  - data: mvtec
+  - optional model: cnn_scratch
+  - trainer: default
+  - optional logger: wandb
+  - _self_
+
+seed: 42
+
+# Rutas.
+paths:
+  root: ${oc.env:PROJECT_ROOT,.}
+  data_dir: ${paths.root}/data/processed/mvtec_224
+  output_dir: ${paths.root}/outputs
+  ckpt_dir: ${paths.output_dir}/checkpoints
+  embeddings_dir: ${paths.output_dir}/embeddings
+  figures_dir: ${paths.output_dir}/figures
+
+# Etapas a ejecutar
+train: true
+test: true
+
+hydra:
+  run:
+    dir: ${paths.output_dir}/runs/${now:%Y-%m-%d_%H-%M-%S}_${hydra:runtime.choices.model}
+  sweep:
+    dir: ${paths.output_dir}/multirun/${now:%Y-%m-%d_%H-%M-%S}_${hydra:runtime.choices.model}
+    subdir: ${hydra.job.num}_${hydra.job.override_dirname}
+  job:
+    chdir: false
