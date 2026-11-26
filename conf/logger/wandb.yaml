@@ -1,0 +1,12 @@
+# Logger: Weights & Biases
+
+_target_: lightning.pytorch.loggers.WandbLogger
+entity: kpiedra262-instituto-tecnol-gico-de-costa-rica
+project: Autoencoder_Anomalias_P2
+group: ${hydra:runtime.choices.model}        # agrupa las corridas por modelo en W&B
+job_type: train
+name: ${hydra:runtime.choices.model}_${now:%m%d_%H%M%S}
+tags: ["${hydra:runtime.choices.model}"]
+save_dir: ${paths.output_dir}
+log_model: false        # los checkpoints se guardan localmente (outputs/checkpoints)
+offline: false

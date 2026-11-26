@@ -31,9 +31,9 @@ Cada persona entrena **≥ 3 combinaciones de hiperparámetros** de su modelo (r
 |---|---|---|---|---|---|---|
 | 1 | 21 nov | A | Crear `requirements.txt` y entorno virtual común | Python 3.11, PyTorch, Lightning, Hydra, wandb, scikit-learn | Que los 3 trabajen con las mismas versiones | ✅ |
 | 2 | 21 nov | A | Descargar MVTec AD y elegir las 10 clases (mezcla de objetos y texturas) | MVTec AD, `src/data/prepare_mvtec.py` → `data/processed/mvtec_224/`| Tener un dataset común y fijo para todo el proyecto | ✅ |
-| 3 | 21 nov | C | Crear proyecto W&B compartido y `conf/logger/wandb.yaml` | wandb, Hydra | Registrar todos los experimentos en un solo lugar | [ ] |
+| 3 | 21 nov | A | Crear proyecto W&B compartido y `conf/logger/wandb.yaml` | wandb, Hydra | Registrar todos los experimentos en un solo lugar | ✅ |
 | 4 | 22 nov | A | Crear `conf/config.yaml` (defaults list) y `conf/trainer/default.yaml` (épocas, batch, lr, seed, early stopping) | Hydra | Separar hiperparámetros de modelo, entrenamiento y logging | ✅ |
-| 5 | 22 nov | B | Implementar `MVTecDataModule` (train/val solo `good`, test con `good` + defectos y etiqueta `is_anomaly`) | `LightningDataModule`, torchvision (224×224, normalización ImageNet) | Carga de datos reproducible y sin fuga de anomalías al entrenamiento | [ ] |
+| 5 | 22 nov | A | Implementar `MVTecDataModule` (train/val solo `good`, test con `good` + defectos y etiqueta `is_anomaly`) | `LightningDataModule`, torchvision (224×224, normalización ImageNet) | Carga de datos reproducible y sin fuga de anomalías al entrenamiento | ✅ |
 | 6 | 22 nov | C | Utilidades: callbacks (`EarlyStopping`, `ModelCheckpoint`), `set_seed`, `extract_embeddings()` | Lightning callbacks, `src/utils/` | Reutilizar lo mismo en los 3 modelos | [ ] |
 | 7 | 23 nov | A | Script `src/train.py` que instancia datamodule, modelo, trainer y logger desde la config | Hydra `instantiate`, Lightning `Trainer` | Lanzar cualquier experimento desde el notebook con overrides | [ ] |
 | 8 | 23 nov | B | Notebook `00_exploracion.ipynb`: conteo por clase, ejemplos `good` vs defecto | matplotlib, pandas | Conocer el dataset y obtener figuras para el informe | [ ] |
