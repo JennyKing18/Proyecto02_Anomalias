@@ -1,0 +1,8 @@
+# Autoencoder U-Net entrenado desde cero con pérdida MSE de reconstrucción.
+_target_: src.models.unet_ae.UNetAutoencoder
+in_channels: 3
+out_channels: 3
+base_channels: 32
+z_dim: 128
+depth: 5
+num_reconstruction_images: 4

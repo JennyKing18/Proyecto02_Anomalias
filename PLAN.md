@@ -2,7 +2,7 @@
 
 **Entrega:** jueves 3 de diciembre de 2026 · 
 
-**Equipo:** Jenny A, B, C
+**Equipo:** Jenny A, B, Isaac C
 
 ## Reparto de responsabilidades
 
@@ -47,16 +47,16 @@ Cada persona entrena **≥ 3 combinaciones de hiperparámetros** de su modelo (r
 |---|---|---|---|---|---|---|
 | 10 | 24 nov | A | Backbone `ResNetStem` (conv1, conv2_x, conv3_x) + cabeza FC + método `get_embedding()` | `nn.Module`, BasicBlock (Fig. 1) | Arquitectura base compartida por Modelos A y B (`src/models/resnet_stem.py`) | ✅ |
 | 11 | 24 nov | B | Investigar destilado teacher–student y definir la pérdida (KL con temperatura *T*, peso α, opcional feature matching) | Hinton et al. 2015, documentación | Aplicar correctamente el destilado y justificarlo en el informe | [ ] |
-| 12 | 24 nov | C | Diseñar autoencoder U-Net (encoder, bottleneck = embedding *z*, decoder con skips) + `conf/model/unet_ae.yaml` | PyTorch | Reconstruir imágenes y obtener embedding (Modelo C) | [ ] |
+| 12 | 24 nov | C | Diseñar autoencoder U-Net (encoder, bottleneck = embedding *z*, decoder con skips) + `conf/model/unet_ae.yaml` | PyTorch | Reconstruir imágenes y obtener embedding (Modelo C) | ✅ |
 | 13 | 25 nov | A | `ScratchClassifier` (LightningModule) + `conf/model/cnn_scratch.yaml` | Lightning, CrossEntropy, Adam/SGD | Modelo A entrenado desde pesos aleatorios | [ ] |
 | 14 | 25 nov | B | Ajustar teacher ResNet-18 preentrenado a las 10 clases + `conf/model/teacher_resnet18.yaml` | `torchvision.models.resnet18(weights=IMAGENET1K_V1)` | Tener un teacher que conozca las 10 clases | [ ] |
-| 15 | 25 nov | C | `UNetAutoencoder` (LightningModule) con pérdida MSE/SSIM y log de reconstrucciones | Lightning, W&B images | Entrenar el Modelo C desde cero y ver su calidad | [ ] |
+| 15 | 25 nov | C | `UNetAutoencoder` (LightningModule) con pérdida MSE/SSIM y log de reconstrucciones | Lightning, W&B images | Entrenar el Modelo C desde cero y ver su calidad | ✅ |
 | 16 | 26 nov | A | Entrenar Modelo A con ≥ 3 combinaciones (lr, batch, weight decay) | Hydra multirun (`-m`), W&B | Cumplir diseño experimental y no quedarse con la 1.ª combinación | [ ] |
 | 17 | 26 nov | B | `DistilledStudent` (LightningModule) con la pérdida de destilado + `conf/model/cnn_distill.yaml` | Lightning, teacher congelado | Modelo B = student con la misma arquitectura que A | [ ] |
-| 18 | 26 nov | C | Entrenar Modelo C con ≥ 3 combinaciones (dimensión de *z*, lr, profundidad) | Hydra multirun, W&B | Elegir el mejor autoencoder | [ ] |
+| 18 | 26 nov | C | Entrenar Modelo C con ≥ 3 combinaciones (dimensión de *z*, lr, profundidad) | Hydra multirun, W&B | Elegir el mejor autoencoder | ✅ |
 | 19 | 27 nov | A | Analizar curvas train/val del Modelo A, overfitting y elegir mejor checkpoint | W&B (curvas + artifact `model-<run_id>:best`) | Sección de modelos base del informe | [ ] |
 | 20 | 27 nov | B | Entrenar Modelo B con ≥ 3 combinaciones (*T*, α, lr) | Hydra multirun, W&B | Elegir el mejor modelo destilado | [ ] |
-| 21 | 27 nov | C | Analizar curvas y reconstrucciones del Modelo C, elegir mejor checkpoint | W&B, matplotlib | Sección de reconstrucción del informe | [ ] |
+| 21 | 27 nov | C | Analizar curvas y reconstrucciones del Modelo C, elegir mejor checkpoint | W&B, matplotlib | Sección de reconstrucción del informe | ✅ |
 
 ### Fase 3 — Detección de anomalías y DBSCAN (28–30 nov)
 
