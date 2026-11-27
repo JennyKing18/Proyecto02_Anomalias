@@ -8,7 +8,7 @@
 
 | Persona | Dueño de | Rúbrica principal |
 |---|---|---|
-| **A** | Base del proyecto (entorno, dataset, Hydra, W&B, DataModule, utilidades, `train.py`, exploración, prueba de humo) + backbone ResNet (conv1–conv3_x) + **Modelo A (scratch)** | CNN (15), Diseño experimental (15) |
+| **A** | Base del proyecto: entorno, dataset, Hydra, W&B, DataModule, utilidades, `train.py`, exploración + backbone ResNet (conv1–conv3_x) + **Modelo A (scratch)** | CNN (15), Diseño experimental (15) |
 | **B** | Teacher ResNet-18 + **Modelo B (destilado)** + detector Mahalanobis + umbrales + informe (marco teórico, experimentos, conclusiones) | CNN (15), Evaluación con embeddings (10) |
 | **C** | **Modelo C (U-Net AE)** + extracción de embeddings/scores de A, B, C + comparación final de modelos + DBSCAN / PCA / t-SNE + empaquetado | Autoencoder (10), Comparación mejores modelos (10), DBSCAN (10) |
 
@@ -45,7 +45,7 @@ Cada persona entrena **≥ 3 combinaciones de hiperparámetros** de su modelo (r
 
 | # | Fecha | Quién | Tarea | Con qué | Para qué | ✔ |
 |---|---|---|---|---|---|---|
-| 10 | 24 nov | A | Backbone `ResNetStem` (conv1, conv2_x, conv3_x) + cabeza FC + método `get_embedding()` | `nn.Module`, BasicBlock (Fig. 1) | Arquitectura base compartida por Modelos A y B | [ ] |
+| 10 | 24 nov | A | Backbone `ResNetStem` (conv1, conv2_x, conv3_x) + cabeza FC + método `get_embedding()` | `nn.Module`, BasicBlock (Fig. 1) | Arquitectura base compartida por Modelos A y B (`src/models/resnet_stem.py`) | ✅ |
 | 11 | 24 nov | B | Investigar destilado teacher–student y definir la pérdida (KL con temperatura *T*, peso α, opcional feature matching) | Hinton et al. 2015, documentación | Aplicar correctamente el destilado y justificarlo en el informe | [ ] |
 | 12 | 24 nov | C | Diseñar autoencoder U-Net (encoder, bottleneck = embedding *z*, decoder con skips) + `conf/model/unet_ae.yaml` | PyTorch | Reconstruir imágenes y obtener embedding (Modelo C) | [ ] |
 | 13 | 25 nov | A | `ScratchClassifier` (LightningModule) + `conf/model/cnn_scratch.yaml` | Lightning, CrossEntropy, Adam/SGD | Modelo A entrenado desde pesos aleatorios | [ ] |
