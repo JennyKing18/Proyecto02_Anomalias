@@ -1,0 +1,9 @@
+# Modelo A: ResNet-18 (conv1–conv3_x) + FC, entrenado desde cero (pesos aleatorios).
+_target_: src.models.cnn_scratch.ScratchClassifier
+num_classes: 10
+hidden_dim: 256            # neuronas de la capa oculta de la cabeza (0 = una sola capa lineal)
+dropout: 0.3
+zero_init_residual: true   # cada bloque residual arranca como identidad (estabiliza el entrenamiento desde cero)
+label_smoothing: 0.0
+use_class_weights: true    # CrossEntropy con pesos por clase (dm.class_weights())
+class_names: ${data.classes}
