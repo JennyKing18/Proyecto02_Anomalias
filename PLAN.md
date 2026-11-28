@@ -51,7 +51,7 @@ Cada persona entrena **≥ 3 combinaciones de hiperparámetros** de su modelo (r
 | 13 | 25 nov | A | `ScratchClassifier` (LightningModule) + `conf/model/cnn_scratch.yaml` | Lightning, CrossEntropy, Adam/SGD | Modelo A entrenado desde pesos aleatorios (1.er run: W&B `go5fasnp`, test/acc 1.0) | ✅ |
 | 14 | 25 nov | B | Ajustar teacher ResNet-18 preentrenado a las 10 clases + `conf/model/teacher_resnet18.yaml` | `torchvision.models.resnet18(weights=IMAGENET1K_V1)` | Tener un teacher que conozca las 10 clases | [ ] |
 | 15 | 25 nov | C | `UNetAutoencoder` (LightningModule) con pérdida MSE/SSIM y log de reconstrucciones | Lightning, W&B images | Entrenar el Modelo C desde cero y ver su calidad | ✅ |
-| 16 | 26 nov | A | Entrenar Modelo A con ≥ 3 combinaciones (lr, batch, weight decay) | Hydra multirun (`-m`), W&B | Cumplir diseño experimental y no quedarse con la 1.ª combinación | [ ] |
+| 16 | 26 nov | A | Entrenar Modelo A con ≥ 3 combinaciones (lr, batch, weight decay) | Hydra multirun (`-m`), W&B | Cumplir diseño experimental y no quedarse con la 1.ª combinación (4 runs, tag `task16`; comparación en W&B) | ✅ |
 | 17 | 26 nov | B | `DistilledStudent` (LightningModule) con la pérdida de destilado + `conf/model/cnn_distill.yaml` | Lightning, teacher congelado | Modelo B = student con la misma arquitectura que A | [ ] |
 | 18 | 26 nov | C | Entrenar Modelo C con ≥ 3 combinaciones (dimensión de *z*, lr, profundidad) | Hydra multirun, W&B | Elegir el mejor autoencoder | ✅ |
 | 19 | 27 nov | A | Analizar curvas train/val del Modelo A, overfitting y elegir mejor checkpoint | W&B (curvas + artifact `model-<run_id>:best`) | Sección de modelos base del informe | [ ] |

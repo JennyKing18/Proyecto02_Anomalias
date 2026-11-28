@@ -1,6 +1,6 @@
-"""Modelo A: clasificador CNN (ResNet-18 hasta conv3_x + FC) entrenado desde cero.
+"""Modelo A: clasificador CNN (ResNet-18 hasta conv3_x + FC)
 
-Clasifica la imagen entre las 10 clases de MVTec usando SOLO imágenes `good` en train/val.
+Clasifica la imagen entre las 10 clases de MVTec usando imágenes `good` en train/val.
 El embedding (avg pool de conv3_x, 128-d) se usa luego para detectar anomalías.
 
 Métricas registradas en W&B:
@@ -53,7 +53,7 @@ class ScratchClassifier(L.LightningModule):
         self.test_acc_defect = MulticlassAccuracy(num_classes=num_classes, average="micro")
         self.test_cm = MulticlassConfusionMatrix(num_classes=num_classes, normalize="true")
 
-    # ---------------------------------------------------------------- modelo
+    # #################### Modelo ####################
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         return self.net(x)
 
@@ -64,7 +64,7 @@ class ScratchClassifier(L.LightningModule):
     def get_feature_maps(self, x: torch.Tensor) -> dict[str, torch.Tensor]:
         return self.net.get_feature_maps(x)
 
-    # ---------------------------------------------------------------- setup
+    # #################### Setup ####################
     def setup(self, stage: str) -> None:
         dm = getattr(self.trainer, "datamodule", None) if self._trainer is not None else None
         if dm is None:
@@ -80,7 +80,7 @@ class ScratchClassifier(L.LightningModule):
         if run is not None and hasattr(run, "summary"):
             run.summary["model/params"] = n_params
 
-    # ---------------------------------------------------------------- pasos
+    # #################### Pasos
     def _loss(self, logits: torch.Tensor, y: torch.Tensor) -> torch.Tensor:
         return F.cross_entropy(logits, y, weight=self.class_weights, label_smoothing=self.hparams.label_smoothing)
 
@@ -149,7 +149,7 @@ class ScratchClassifier(L.LightningModule):
         fig.tight_layout()
         return fig
 
-    # ---------------------------------------------------------------- optimizador
+    # #################### Optimizador ####################
     def configure_optimizers(self):
         if self.optimizer_factory is None:
             raise ValueError("Falta el optimizador: entrenar con src/train.py (lo toma de conf/trainer/default.yaml)")
