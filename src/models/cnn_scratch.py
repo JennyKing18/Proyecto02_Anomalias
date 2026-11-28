@@ -76,7 +76,9 @@ class ScratchClassifier(L.LightningModule):
 
     def on_fit_start(self) -> None:
         n_params = sum(p.numel() for p in self.parameters())
-        self.log_dict({"model/params": float(n_params)}, rank_zero_only=True)
+        run = getattr(self.logger, "experiment", None)
+        if run is not None and hasattr(run, "summary"):
+            run.summary["model/params"] = n_params
 
     # ---------------------------------------------------------------- pasos
     def _loss(self, logits: torch.Tensor, y: torch.Tensor) -> torch.Tensor:
