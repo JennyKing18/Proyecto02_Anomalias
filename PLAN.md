@@ -64,7 +64,7 @@ Cada persona entrena **≥ 3 combinaciones de hiperparámetros** de su modelo (r
 |---|---|---|---|---|---|---|
 | 22 | 28 nov | B | `src/anomaly/mahalanobis.py`: μ, Σ (con regularización/Ledoit-Wolf), distancia y umbral por percentil sobre val `good` | NumPy, scikit-learn `LedoitWolf` | Detector de anomalías basado en embeddings | [ ] |
 | 23 | 28 nov | B | Comparar A vs B: accuracy, nº parámetros, tiempo de inferencia, teacher vs student | `torchinfo`, `time`, W&B | Validar la hipótesis del destilado (eficiencia vs desempeño) | [ ] |
-| 24 | 28 nov | C | `src/anomaly/reconstruction.py`: score por error de reconstrucción y distancia euclidiana | PyTorch, NumPy | Estrategia alternativa de detección para el Modelo C | [ ] |
+| 24 | 28 nov | C | `src/anomaly/reconstruction.py`: score por error de reconstrucción y distancia euclidiana | PyTorch, NumPy | Estrategia alternativa de detección para el Modelo C | ✅ |
 | 25 | 29 nov | C | Notebook `04_anomalias.ipynb`: extraer embeddings de los mejores A, B, C y calcular scores en test | `load_model()` desde W&B, `extract_embeddings()`, `log_figure()` | Tener los scores de los 3 modelos en un mismo formato | [ ] |
 | 26 | 29 nov | B | Estudio de umbral (percentiles 90/95/99) y métricas AUROC, F1, precisión, recall, matriz de confusión por clase | scikit-learn metrics | Definir cómo se clasifica anomalía vs normal | [ ] |
 | 27 | 29 nov | C | Script `src/clustering/dbscan.py`: PCA y t-SNE + búsqueda de `eps` / `min_samples` (k-distance plot) | scikit-learn `PCA`, `TSNE`, `DBSCAN` | Preparar el análisis de outliers no supervisado | [ ] |
