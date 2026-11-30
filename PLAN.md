@@ -54,7 +54,7 @@ Cada persona entrena **≥ 3 combinaciones de hiperparámetros** de su modelo (r
 | 16 | 26 nov | A | Entrenar Modelo A con ≥ 3 combinaciones (lr, batch, weight decay) | Hydra multirun (`-m`), W&B | Cumplir diseño experimental y no quedarse con la 1.ª combinación (4 runs, tag `task16`; comparación en W&B) | ✅ |
 | 17 | 26 nov | B | `DistilledStudent` (LightningModule) con la pérdida de destilado + `conf/model/cnn_distill.yaml` | Lightning, teacher congelado | Modelo B = student con la misma arquitectura que A | [ ] |
 | 18 | 26 nov | C | Entrenar Modelo C con ≥ 3 combinaciones (dimensión de *z*, lr, profundidad) | Hydra multirun, W&B | Elegir el mejor autoencoder | ✅ |
-| 19 | 27 nov | A | Analizar curvas train/val del Modelo A, overfitting y elegir mejor checkpoint | W&B (curvas + artifact `model-<run_id>:best`) | Sección de modelos base del informe | [ ] |
+| 19 | 27 nov | A | Analizar curvas train/val del Modelo A, overfitting y elegir mejor checkpoint | W&B (curvas + artifact `model-<run_id>:best`) | Sección de modelos base del informe (`03_analisis_modelo_A.ipynb`; mejor: `model-5kwo0wyu:best`, lr 3e-4) | ✅ |
 | 20 | 27 nov | B | Entrenar Modelo B con ≥ 3 combinaciones (*T*, α, lr) | Hydra multirun, W&B | Elegir el mejor modelo destilado | [ ] |
 | 21 | 27 nov | C | Analizar curvas y reconstrucciones del Modelo C, elegir mejor checkpoint | W&B, matplotlib | Sección de reconstrucción del informe | ✅ |
 
