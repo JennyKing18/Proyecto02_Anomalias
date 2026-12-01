@@ -1,0 +1,7 @@
+# Teacher del Modelo B: ResNet-18 completa con pesos de ImageNet, fine-tuning de toda la red a las 10 clases.
+_target_: src.models.teacher_resnet18.TeacherClassifier
+num_classes: 10
+pretrained: true           # pesos IMAGENET1K_V1 de torchvision (false = inicialización aleatoria)
+label_smoothing: 0.0
+use_class_weights: true    # CrossEntropy con pesos por clase (dm.class_weights())
+class_names: ${data.classes}

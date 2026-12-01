@@ -1,0 +1,13 @@
+# Modelo B: student con la arquitectura de A (ResNet-18 conv1–conv3_x + FC), destilado desde el teacher ResNet-18.
+_target_: src.models.cnn_distill.DistilledStudent
+num_classes: 10
+hidden_dim: 256            # mismos hiperparámetros de arquitectura que el Modelo A
+dropout: 0.3
+zero_init_residual: true
+label_smoothing: 0.0
+use_class_weights: true    # CrossEntropy con pesos por clase (dm.class_weights())
+class_names: ${data.classes}
+teacher_ref: null          # obligatorio al entrenar: 'model-<run_id>:best' (W&B) o ruta a un .ckpt del teacher
+temperature: 4.0           # T: suaviza las salidas del teacher
+alpha: 0.7                 # peso de KL frente a CE
+beta: 1.0                  # peso del MSE entre conv3_x del student y layer2 del teacher
