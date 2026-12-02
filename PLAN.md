@@ -46,30 +46,30 @@ Cada persona entrena **≥ 3 combinaciones de hiperparámetros** de su modelo (r
 | \# | Fecha | Quién | Tarea | Con qué | Para qué | ✔ |
 | --- | --- | --- | --- | --- | --- | --- |
 | 10 | 24 nov | A | Backbone `ResNetStem` (conv1, conv2_x, conv3_x) + cabeza FC + método `get_embedding()` | `nn.Module`, BasicBlock (Fig. 1) | Arquitectura base compartida por Modelos A y B (`src/models/resnet_stem.py`) | ✅ |
-| 11 | 24 nov | B | Investigar destilado teacher–student y definir la pérdida (KL con temperatura *T*, peso α, opcional feature matching) | Hinton et al. 2015, documentación | Aplicar correctamente el destilado y justificarlo en el informe | \[ \] |
+| 11 | 24 nov | B | Investigar destilado teacher–student y definir la pérdida (KL con temperatura *T*, peso α, opcional feature matching) | Hinton et al. 2015, documentación | Aplicar correctamente el destilado y justificarlo en el informe | ✅ |
 | 12 | 24 nov | C | Diseñar autoencoder U-Net (encoder, bottleneck = embedding *z*, decoder con skips) + `conf/model/unet_ae.yaml` | PyTorch | Reconstruir imágenes y obtener embedding (Modelo C) | ✅ |
 | 13 | 25 nov | A | `ScratchClassifier` (LightningModule) + `conf/model/cnn_scratch.yaml` | Lightning, CrossEntropy, Adam/SGD | Modelo A entrenado desde pesos aleatorios (1.er run: W&B `go5fasnp`, test/acc 1.0) | ✅ |
-| 14 | 25 nov | B | Ajustar teacher ResNet-18 preentrenado a las 10 clases + `conf/model/teacher_resnet18.yaml` | `torchvision.models.resnet18(weights=IMAGENET1K_V1)` | Tener un teacher que conozca las 10 clases | \[ \] |
+| 14 | 25 nov | B | Ajustar teacher ResNet-18 preentrenado a las 10 clases + `conf/model/teacher_resnet18.yaml` | `torchvision.models.resnet18(weights=IMAGENET1K_V1)` | Tener un teacher que conozca las 10 clases | ✅ |
 | 15 | 25 nov | C | `UNetAutoencoder` (LightningModule) con pérdida MSE/SSIM y log de reconstrucciones | Lightning, W&B images | Entrenar el Modelo C desde cero y ver su calidad | ✅ |
 | 16 | 26 nov | A | Entrenar Modelo A con ≥ 3 combinaciones (lr, batch, weight decay) | Hydra multirun (`-m`), W&B | Cumplir diseño experimental y no quedarse con la 1.ª combinación (4 runs, tag `task16`; comparación en W&B) | ✅ |
-| 17 | 26 nov | B | `DistilledStudent` (LightningModule) con la pérdida de destilado + `conf/model/cnn_distill.yaml` | Lightning, teacher congelado | Modelo B = student con la misma arquitectura que A | \[ \] |
+| 17 | 26 nov | B | `DistilledStudent` (LightningModule) con la pérdida de destilado + `conf/model/cnn_distill.yaml` | Lightning, teacher congelado | Modelo B = student con la misma arquitectura que A | ✅ |
 | 18 | 26 nov | C | Entrenar Modelo C con ≥ 3 combinaciones (dimensión de *z*, lr, profundidad) | Hydra multirun, W&B | Elegir el mejor autoencoder | ✅ |
 | 19 | 27 nov | A | Analizar curvas train/val del Modelo A, overfitting y elegir mejor checkpoint | W&B (curvas + artifact `model-<run_id>:best`) | Sección de modelos base del informe (`03_analisis_modelo_A.ipynb`; mejor: `model-5kwo0wyu:best`, lr 3e-4) | ✅ |
-| 20 | 27 nov | B | Entrenar Modelo B con ≥ 3 combinaciones (*T*, α, lr) | Hydra multirun, W&B | Elegir el mejor modelo destilado | \[ \] |
+| 20 | 27 nov | B | Entrenar Modelo B con ≥ 3 combinaciones (*T*, α, lr) | Hydra multirun, W&B | Elegir el mejor modelo destilado (6 runs; mejor: W&B `model-ptb23et6:best`, T=2, α=0.5, lr=1e-3, elegido por AUROC medio por clase; comparación en el run `evaluacion_A_vs_B`, `4hx1kh2h`) | ✅ |
 | 21 | 27 nov | C | Analizar curvas y reconstrucciones del Modelo C, elegir mejor checkpoint | W&B, matplotlib | Sección de reconstrucción del informe | ✅ |
 
 ### Fase 3 — Detección de anomalías y DBSCAN (28–30 nov)
 
 | \# | Fecha | Quién | Tarea | Con qué | Para qué | ✔ |
 | --- | --- | --- | --- | --- | --- | --- |
-| 22 | 28 nov | B | `src/anomaly/mahalanobis.py`: μ, Σ (con regularización/Ledoit-Wolf), distancia y umbral por percentil sobre val `good` | NumPy, scikit-learn `LedoitWolf` | Detector de anomalías basado en embeddings | \[ \] |
-| 23 | 28 nov | B | Comparar A vs B: accuracy, nº parámetros, tiempo de inferencia, teacher vs student | `torchinfo`, `time`, W&B | Validar la hipótesis del destilado (eficiencia vs desempeño) | \[ \] |
+| 22 | 28 nov | B | `src/anomaly/mahalanobis.py`: μ, Σ (con regularización/Ledoit-Wolf), distancia y umbral por percentil sobre val `good` | NumPy, scikit-learn `LedoitWolf` | Detector de anomalías basado en embeddings | ✅ |
+| 23 | 28 nov | B | Comparar A vs B: accuracy, nº parámetros, tiempo de inferencia, teacher vs student | `torchinfo`, `time`, W&B | Validar la hipótesis del destilado (eficiencia vs desempeño) (notebooks/06_evaluacion_A_vs_B.ipynb; run `evaluacion_A_vs_B`) | ✅ |
 | 24 | 28 nov | C | `src/anomaly/reconstruction.py`: score por error de reconstrucción y distancia euclidiana | PyTorch, NumPy | Estrategia alternativa de detección para el Modelo C | ✅ |
 | 25 | 29 nov | C | Notebook `04_anomalias.ipynb`: extraer embeddings de los mejores A, B, C y calcular scores en test | `load_model()` desde W&B, `extract_embeddings()`, `log_figure()` | Tener los scores de los 3 modelos en un mismo formato | ✅ |
-| 26 | 29 nov | B | Estudio de umbral (percentiles 90/95/99) y métricas AUROC, F1, precisión, recall, matriz de confusión por clase | scikit-learn metrics | Definir cómo se clasifica anomalía vs normal | \[ \] |
+| 26 | 29 nov | B | Estudio de umbral (percentiles 90/95/99) y métricas AUROC, F1, precisión, recall, matriz de confusión por clase | scikit-learn metrics | Definir cómo se clasifica anomalía vs normal (notebooks/06_evaluacion_A_vs_B.ipynb; run `evaluacion_A_vs_B`) | ✅ |
 | 27 | 29 nov | C | Script `src/clustering/dbscan.py`: PCA y t-SNE + búsqueda de `eps` / `min_samples` (k-distance plot) | scikit-learn `PCA`, `TSNE`, `DBSCAN` | Preparar el análisis de outliers no supervisado | ✅ |
 | 28 | 30 nov | C | Tabla comparativa final de detección + curvas ROC de A, B y C; elegir el mejor modelo | matplotlib, pandas | Comparación de mejores modelos (rúbrica) | \[ \] |
-| 29 | 30 nov | B | Generar figuras/tablas finales de eficiencia y desempeño para el informe | matplotlib → W&B (`log_figure`, `log_table`) | Material visual listo para el informe | \[ \] |
+| 29 | 30 nov | B | Generar figuras/tablas finales de eficiencia y desempeño para el informe | matplotlib → W&B (`log_figure`, `log_table`) | Material visual listo para el informe (notebooks/06_evaluacion_A_vs_B.ipynb; run `evaluacion_A_vs_B`) | ✅ |
 | 30 | 30 nov | C | Aplicar DBSCAN a los embeddings de test del mejor modelo; comparar ruido vs etiquetas reales (PCA vs t-SNE) | Notebook `05_dbscan.ipynb` | Análisis visual y cuantitativo de outliers | \[ \] |
 
 ### Fase 4 — Informe y entrega (1–3 dic)
