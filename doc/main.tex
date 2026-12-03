@@ -1,0 +1,753 @@
+% =====================================================================
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-noshorthands,es-tabla]{babel}
+\usepackage{cite}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{url}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{figuras/}}
+
+\lstset{
+  basicstyle=\ttfamily\scriptsize,
+  breaklines=true,
+  columns=fullflexible,
+  frame=single,
+  framesep=2pt,
+  showstringspaces=false
+}
+
+\newcommand{\pendiente}[1]{\textcolor{red}{[Pendiente: #1]}}
+
+\begin{document}
+
+\title{Destilado de conocimiento y autoencoders U-Net para la detección de anomalías industriales a partir de \emph{embeddings} convolucionales}
+
+\author{
+\IEEEauthorblockN{Kendall Piedra}
+\IEEEauthorblockA{\textit{Escuela de Ingeniería en Computación}\\
+\textit{Instituto Tecnológico de Costa Rica}\\
+Cartago, Costa Rica}
+\and
+\IEEEauthorblockN{Isaac Rojas}
+\IEEEauthorblockA{\textit{Escuela de Ingeniería en Computación}\\
+\textit{Instituto Tecnológico de Costa Rica}\\
+Cartago, Costa Rica}
+\and
+\IEEEauthorblockN{Jenny King}
+\IEEEauthorblockA{\textit{Escuela de Ingeniería en Computación}\\
+\textit{Instituto Tecnológico de Costa Rica}\\
+Cartago, Costa Rica}
+}
+
+\maketitle
+
+% ---------------------------------------------------------------------
+\begin{abstract}
+Se evalúa si un modelo convolucional pequeño, entrenado por destilado de conocimiento a partir de
+una ResNet-18, produce representaciones más útiles para detectar defectos industriales que el
+mismo modelo entrenado desde cero, y cómo se comparan ambos con un autoencoder U-Net. Se usan
+diez categorías de MVTec AD~\cite{bergmann2019mvtec} y solo imágenes sin defectos para entrenar.
+Los modelos A (desde cero) y B (destilado) comparten una arquitectura de 0.72~M de parámetros
+formada por las tres primeras etapas de ResNet-18; el modelo C es un autoencoder U-Net. La
+detección se hace con la distancia de Mahalanobis sobre los \emph{embeddings} y, para el
+autoencoder, también con el error de reconstrucción. Los tres clasificadores alcanzan una
+exactitud de 1.0 entre las diez categorías, pero difieren en la detección: el AUROC medio por
+categoría fue de 0.713 para A, 0.760 para B y 0.881 para el \emph{teacher}, que tiene 15.6 veces
+más parámetros; el autoencoder no superó el azar con el error de reconstrucción (AUROC 0.468).
+El destilado transfiere parte de la calidad de la representación sin costo adicional de
+inferencia, pero no cierra la brecha con el modelo grande. Las texturas (\emph{carpet},
+\emph{leather}) concentran los fallos, y el agrupamiento con DBSCAN sobre proyecciones de PCA y
+t-SNE recupera menos del 7\,\% de las anomalías.
+\end{abstract}
+
+\begin{IEEEkeywords}
+detección de anomalías, destilado de conocimiento, MVTec AD, distancia de Mahalanobis,
+autoencoder U-Net, DBSCAN, ResNet
+\end{IEEEkeywords}
+
+% =====================================================================
+\section{Introducción}
+\label{sec:intro}
+% Responsable: B
+En la inspección visual industrial los defectos son escasos y muy variados, por lo que rara vez
+se dispone de ejemplos etiquetados de cada tipo. La detección de anomalías no supervisada aborda
+este problema aprendiendo solo a partir de imágenes normales: un modelo describe la distribución
+de las piezas sin defectos y una muestra se considera anómala cuando se aleja de ella. Una
+estrategia eficaz es representar cada imagen mediante las activaciones de una red convolucional
+y modelar esas activaciones con una gaussiana multivariada~\cite{lee2018mahalanobis,rippel2021gaussian,defard2021padim};
+otra es entrenar un autoencoder y medir cuánto empeora la reconstrucción de una imagen
+defectuosa.
+
+Las representaciones más discriminativas suelen provenir de redes grandes preentrenadas, cuyo
+costo de inferencia limita su uso en líneas de producción. El destilado de
+conocimiento~\cite{hinton2015distilling,romero2015fitnets} propone transferir lo aprendido por
+una red grande (\emph{teacher}) a una más pequeña (\emph{student}). Este trabajo pone a prueba la
+hipótesis de que un modelo pequeño destilado resuelve el problema con una calidad comparable a la
+del modelo grande y con menor costo.
+
+Para ello se comparan tres modelos entrenados únicamente con imágenes normales de diez categorías
+de MVTec AD~\cite{bergmann2019mvtec}:
+\begin{itemize}
+  \item \textbf{Modelo A}: las tres primeras etapas de ResNet-18~\cite{he2016resnet} con un
+        clasificador, entrenado desde pesos aleatorios.
+  \item \textbf{Modelo B}: la misma arquitectura, entrenada por destilado a partir de una
+        ResNet-18 completa preentrenada en ImageNet y ajustada a las diez categorías.
+  \item \textbf{Modelo C}: un autoencoder U-Net~\cite{ronneberger2015unet} entrenado desde cero
+        para reconstruir las imágenes.
+\end{itemize}
+Los aportes son: (i) una comparación controlada entre entrenamiento desde cero y destilado con
+la misma arquitectura y el mismo detector; (ii) la medición del costo de inferencia frente a la
+calidad de detección del \emph{teacher} y del \emph{student}; y (iii) un análisis del espacio de
+\emph{embeddings} con PCA, t-SNE y DBSCAN que explica por qué ciertos defectos no se detectan.
+
+% =====================================================================
+\section{Trabajo relacionado}
+\label{sec:relacionado}
+% Responsable: B
+MVTec AD~\cite{bergmann2019mvtec} reúne quince categorías de objetos y texturas con defectos
+reales y máscaras a nivel de píxel; en su conjunto de entrenamiento solo hay imágenes normales.
+Lee et al.~\cite{lee2018mahalanobis} mostraron que una gaussiana por clase sobre las
+características de una red, evaluada con la distancia de Mahalanobis, detecta muestras fuera de
+distribución; Rippel et al.~\cite{rippel2021gaussian} aplicaron la misma idea a MVTec AD con
+características preentrenadas, y PaDiM~\cite{defard2021padim} y PatchCore~\cite{roth2022patchcore}
+la extendieron a parches para localizar los defectos. Los autoencoders detectan anomalías por
+error de reconstrucción, aunque pueden reconstruir también las regiones defectuosas, lo que
+reduce su capacidad de detección~\cite{gong2019memae}. El destilado de
+Hinton et al.~\cite{hinton2015distilling} entrena al \emph{student} con las salidas suavizadas
+del \emph{teacher}, y FitNets~\cite{romero2015fitnets} añade la imitación de mapas intermedios.
+
+% =====================================================================
+\section{Datos}
+\label{sec:datos}
+% Responsable: A
+Se seleccionaron diez categorías de MVTec AD: siete objetos (\emph{bottle}, \emph{cable},
+\emph{capsule}, \emph{hazelnut}, \emph{metal\_nut}, \emph{pill}, \emph{transistor}) y tres
+texturas (\emph{carpet}, \emph{leather}, \emph{wood}). Se descartó \emph{toothbrush}, con solo 60
+imágenes de entrenamiento. Las imágenes originales, de 700 a 1\,024 píxeles por lado, se
+redimensionaron a $224\times224$ con interpolación bicúbica, y las máscaras de defecto con vecino
+más cercano para que siguieran siendo binarias. Todas se normalizan con la media y la desviación
+estándar de ImageNet.
+
+Las particiones se muestran en el Cuadro~\ref{tab:datos}. El 20\,\% de las imágenes normales de
+entrenamiento de cada categoría se reserva para validación, con una partición estratificada y
+reproducible (semilla 42). Las imágenes defectuosas solo aparecen en prueba: 849 con 50 tipos de
+defecto, frente a 328 normales. Durante el entrenamiento se aplican rotaciones de hasta
+$\pm5^{\circ}$ y traslaciones de hasta el 2\,\%; el volteo horizontal se restringe a
+\emph{bottle}, \emph{hazelnut}, \emph{carpet}, \emph{leather} y \emph{wood}, porque en
+\emph{metal\_nut} una tuerca volteada es precisamente un tipo de defecto (\emph{flip}) y en
+\emph{capsule} y \emph{pill} el texto impreso quedaría invertido.
+
+\begin{table}[t]
+\centering
+\caption{Imágenes por categoría y partición ($224\times224$)}
+\label{tab:datos}
+\footnotesize
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+\textbf{Categoría} & \textbf{Entren.} & \textbf{Valid.} & \textbf{Prueba normal} & \textbf{Prueba defecto} & \textbf{Tipos} \\
+\midrule
+\emph{bottle}     & 167 & 42 & 20 & 63  & 3 \\
+\emph{cable}      & 179 & 45 & 58 & 92  & 8 \\
+\emph{capsule}    & 175 & 44 & 23 & 109 & 5 \\
+\emph{hazelnut}   & 313 & 78 & 40 & 70  & 4 \\
+\emph{metal\_nut} & 176 & 44 & 22 & 93  & 4 \\
+\emph{pill}       & 214 & 53 & 26 & 141 & 7 \\
+\emph{transistor} & 170 & 43 & 60 & 40  & 4 \\
+\emph{carpet}     & 224 & 56 & 28 & 89  & 5 \\
+\emph{leather}    & 196 & 49 & 32 & 92  & 5 \\
+\emph{wood}       & 198 & 49 & 19 & 60  & 5 \\
+\midrule
+\textbf{Total}    & 2\,012 & 503 & 328 & 849 & 50 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+El tamaño de los defectos varía mucho entre categorías: medida con las máscaras, la mediana del
+área defectuosa es menor al 1\,\% de la imagen en \emph{capsule} y \emph{leather}, y supera el
+5\,\% en \emph{bottle}. Los defectos pequeños son difíciles de capturar con un único vector por
+imagen, como se discute en la Sección~\ref{sec:discusion}.
+
+% =====================================================================
+\section{Métodos}
+\label{sec:metodos}
+
+\subsection{Arquitectura base}
+% Responsable: A
+Los modelos A y B usan la misma red, formada por las tres primeras etapas de ResNet-18
+(Cuadro~\ref{tab:arquitectura}): \texttt{conv1}, \texttt{conv2\_x} y \texttt{conv3\_x}, con
+bloques residuales de dos convoluciones $3\times3$. Sobre el mapa de \texttt{conv3\_x}
+($128\times28\times28$) se aplica un promedio espacial global, que produce el \emph{embedding}
+$\mathbf{z}\in\mathbb{R}^{128}$, seguido de un clasificador: \emph{dropout} de 0.3, una capa
+lineal de 128 a 256 neuronas con ReLU, \emph{dropout} y una capa lineal de 256 a 10. La red tiene
+718\,666 parámetros. Los nombres de los módulos coinciden con los de la implementación de
+torchvision, lo que permitió verificar la arquitectura: al cargar los pesos de una ResNet-18, la
+salida de \texttt{conv3\_x} coincide exactamente con la de \texttt{layer2} de la red original
+(diferencia máxima de 0.0).
+
+\begin{table}[t]
+\centering
+\caption{Arquitectura compartida por los modelos A y B (entrada $224\times224$)}
+\label{tab:arquitectura}
+\footnotesize
+\begin{tabular}{@{}llp{0.42\columnwidth}@{}}
+\toprule
+\textbf{Etapa} & \textbf{Salida} & \textbf{Composición} \\
+\midrule
+\texttt{conv1}    & $64\times112\times112$ & $7\times7$, 64, paso 2 \\
+\texttt{conv2\_x} & $64\times56\times56$   & \emph{max pool} $3\times3$/2; $[3\times3, 64]\times2$, 2 bloques \\
+\texttt{conv3\_x} & $128\times28\times28$  & $[3\times3, 128]\times2$, 2 bloques, paso 2 en el primero \\
+\emph{embedding}  & 128 & promedio espacial global \\
+clasificador      & 10  & $128\rightarrow256\rightarrow10$, \emph{dropout} 0.3 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Modelo A: entrenamiento desde cero}
+% Responsable: A
+El modelo A se entrena con pesos aleatorios (inicialización de He, con la última normalización
+de cada bloque residual en cero, de modo que cada bloque comienza como la identidad) para
+clasificar la categoría de cada imagen normal. Se usa entropía cruzada ponderada por la inversa
+de la frecuencia de cada categoría, porque \emph{hazelnut} tiene 1.9 veces más imágenes que
+\emph{bottle}:
+\begin{equation}
+  \mathcal{L}_{\text{CE}} = -\frac{1}{N}\sum_{i=1}^{N} w_{y_i}\,\log p_{\theta}(y_i \mid \mathbf{x}_i),
+  \qquad w_c \propto \frac{1}{n_c},
+  \label{eq:ce}
+\end{equation}
+donde $n_c$ es el número de imágenes de entrenamiento de la categoría $c$ y los pesos $w_c$
+promedian 1. El clasificador no es el objetivo final: sirve para que la red aprenda
+características visuales de cada categoría, que luego se usan como \emph{embedding}.
+
+\subsection{Modelo B: destilado \emph{teacher}--\emph{student}}
+% Responsable: B
+El \emph{teacher} es una ResNet-18 completa con pesos de ImageNet y la última capa reemplazada
+por una lineal de 512 a 10, ajustada en su totalidad a las diez categorías con una tasa de
+aprendizaje de $10^{-4}$. Tiene 11.18~M de parámetros y un \emph{embedding} de 512 dimensiones.
+Durante el destilado se mantiene congelado.
+
+El \emph{student} tiene la arquitectura del modelo A y se entrena con la pérdida
+\begin{equation}
+\begin{split}
+  \mathcal{L}_{\text{B}} ={}& (1-\alpha)\,\mathcal{L}_{\text{CE}}(\mathbf{s}, y)
+  + \alpha\,T^{2}\,\mathrm{KL}\!\left(\sigma\!\left(\tfrac{\mathbf{t}}{T}\right)\Big\|\,\sigma\!\left(\tfrac{\mathbf{s}}{T}\right)\right) \\
+  &+ \beta\,\mathrm{MSE}\!\left(\mathbf{f}_s, \mathbf{f}_t\right),
+\end{split}
+\label{eq:kd}
+\end{equation}
+donde $\mathbf{s}$ y $\mathbf{t}$ son los \emph{logits} del \emph{student} y del \emph{teacher},
+$\sigma$ es la función \emph{softmax}, $T$ es la temperatura y $\alpha$ el peso del término de
+destilado. El factor $T^2$ mantiene comparable la magnitud de los gradientes de ambos
+términos~\cite{hinton2015distilling}. Como la clasificación entre diez categorías es sencilla y
+las salidas del \emph{teacher} son casi \emph{one-hot}, se añade la imitación de
+características~\cite{romero2015fitnets}: $\mathbf{f}_s$ es el mapa de \texttt{conv3\_x} del
+\emph{student} y $\mathbf{f}_t$ el de \texttt{layer2} del \emph{teacher}, ambos de
+$128\times28\times28$, con $\beta=1$. Este término actúa directamente sobre las activaciones de
+las que se obtiene el \emph{embedding}.
+
+\subsection{Modelo C: autoencoder U-Net}
+% Responsable: C
+El modelo C es un autoencoder U-Net~\cite{ronneberger2015unet} entrenado desde cero para
+reconstruir las imágenes normales con el error cuadrático medio. El codificador tiene $d$ niveles
+de dos convoluciones $3\times3$ con normalización por lotes y ReLU, con $16\cdot2^{\ell}$ canales
+en el nivel $\ell$ y \emph{max pooling} entre niveles; el cuello de botella proyecta a $z$
+canales. El decodificador interpola bilinealmente y concatena el mapa del nivel correspondiente
+del codificador (conexiones de salto). El \emph{embedding} es el promedio espacial del cuello de
+botella, de dimensión $z$.
+
+\subsection{Detección de anomalías}
+% Responsable: B
+\textbf{Distancia de Mahalanobis.} Para cada categoría $c$ se estiman, con los
+\emph{embeddings} de las imágenes normales de entrenamiento, la media $\boldsymbol{\mu}_c$ y la
+covarianza $\boldsymbol{\Sigma}_c$. Con 128 dimensiones y entre 167 y 313 imágenes por categoría,
+la covarianza muestral está mal condicionada, por lo que se usa el estimador de contracción de
+Ledoit-Wolf~\cite{ledoit2004shrinkage}:
+\begin{equation}
+  \hat{\boldsymbol{\Sigma}}_c = (1-\delta)\,\mathbf{S}_c + \delta\,\frac{\operatorname{tr}(\mathbf{S}_c)}{D}\,\mathbf{I},
+  \label{eq:lw}
+\end{equation}
+donde $\mathbf{S}_c$ es la covarianza muestral, $D$ la dimensión del \emph{embedding} y
+$\delta\in[0,1]$ la intensidad de contracción, elegida analíticamente. El puntaje de anomalía de
+una imagen con \emph{embedding} $\mathbf{z}$ es la distancia a la categoría más cercana:
+\begin{equation}
+  s(\mathbf{z}) = \min_{c}\sqrt{(\mathbf{z}-\boldsymbol{\mu}_c)^{\top}\hat{\boldsymbol{\Sigma}}_c^{-1}(\mathbf{z}-\boldsymbol{\mu}_c)}.
+  \label{eq:mahalanobis}
+\end{equation}
+La imagen se clasifica como anómala si $s(\mathbf{z}) > \tau_p$, donde $\tau_p$ es el percentil
+$p$ de los puntajes de las imágenes normales de validación, con $p\in\{90, 95, 99\}$.
+
+\textbf{Error de reconstrucción y distancia euclidiana.} Para el modelo C se usan dos puntajes:
+el error cuadrático medio entre la imagen y su reconstrucción, y la distancia euclidiana entre el
+\emph{embedding} y el centro de los \emph{embeddings} normales de entrenamiento.
+
+\textbf{Métricas.} La métrica principal es el área bajo la curva ROC (AUROC), que no depende del
+umbral. Se reportan dos variantes: el AUROC \emph{global}, calculado sobre las 1\,177 imágenes de
+prueba con un único puntaje, y el AUROC \emph{medio por categoría}, que promedia el AUROC
+calculado dentro de cada categoría con la distancia a su propia gaussiana. Para los umbrales se
+reportan precisión, exhaustividad (\emph{recall}), F1 y tasa de falsos positivos, con la anomalía
+como clase positiva.
+
+\subsection{Agrupamiento con DBSCAN}
+% Responsable: C
+Los \emph{embeddings} de prueba del modelo con mejor detección se estandarizan, se reducen con
+PCA~\cite{jolliffe2002pca} a diez componentes y se proyectan a dos dimensiones de dos maneras: las
+dos primeras componentes principales y t-SNE~\cite{maaten2008tsne} (perplejidad 30) sobre las diez
+componentes. Sobre cada proyección se aplica DBSCAN~\cite{ester1996dbscan}, que agrupa las
+regiones densas y etiqueta como ruido los puntos aislados. Se interpreta el ruido como predicción
+de anomalía. El radio $\varepsilon$ se elige a partir de la curva de distancias al $k$-ésimo
+vecino, con $k=\text{min\_samples}\in\{5, 10\}$.
+
+\subsection{Implementación}
+% Responsable: A
+Los modelos se implementaron con PyTorch~\cite{paszke2019pytorch} y PyTorch
+Lightning~\cite{falcon2019lightning}: la carga de datos es un \texttt{LightningDataModule} y cada
+modelo un \texttt{LightningModule} con sus pasos de entrenamiento, validación y prueba. Las
+configuraciones se gestionan con Hydra~\cite{yadan2019hydra}, con grupos separados para datos,
+modelo, entrenamiento y registro (Fig.~\ref{lst:hydra}), de modo que cada experimento se define
+con argumentos como \texttt{model=cnn\_distill model.temperature=2}. Todas las corridas se
+registraron en Weights \& Biases~\cite{biewald2020wandb}: configuración, curvas, figuras y el mejor
+punto de control, guardado como artefacto. Las figuras de resultados de este artículo provienen de
+ese registro. Se usó AdamW~\cite{loshchilov2019adamw} con \emph{weight decay} de $10^{-4}$, tasa de
+aprendizaje con decaimiento coseno~\cite{loshchilov2017sgdr}, lotes de 32 imágenes, un máximo de
+50 épocas y detención temprana con paciencia de 7 épocas sobre la pérdida de validación. El modelo
+A se entrenó en CPU; el \emph{teacher} y el modelo B, en una GPU NVIDIA T4 con precisión mixta de
+16 bits. Los detectores y el agrupamiento usan scikit-learn~\cite{pedregosa2011sklearn}.
+
+\begin{figure}[t]
+\begin{lstlisting}
+conf/
+  config.yaml          # semilla, rutas, grupos por defecto
+  data/mvtec.yaml      # categorias, 224 px, lote, validacion
+  model/cnn_scratch.yaml   model/cnn_distill.yaml
+  model/teacher_resnet18.yaml   model/unet_ae.yaml
+  trainer/default.yaml # epocas, EarlyStopping, AdamW, coseno
+  logger/wandb.yaml    # registro en Weights & Biases
+\end{lstlisting}
+\caption{Organización de la configuración con Hydra.}
+\label{lst:hydra}
+\end{figure}
+
+La Fig.~\ref{fig:flujo} resume el procedimiento completo.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  font=\scriptsize, >={Stealth[length=1.6mm]},
+  caja/.style={draw, rounded corners=2pt, align=center, minimum height=6mm, inner sep=2pt, fill=white},
+  modelo/.style={caja, fill=blue!7, minimum width=17mm},
+  det/.style={caja, fill=orange!10},
+  res/.style={caja, fill=green!8}
+]
+  \node[caja] (datos) {Imágenes normales\\(entrenamiento)};
+  \node[modelo, below=6mm of datos] (b) {Modelo B\\(destilado)};
+  \node[modelo, left=3mm of b] (a) {Modelo A\\(desde cero)};
+  \node[modelo, right=3mm of b] (c) {Modelo C\\(U-Net)};
+  \node[caja, fill=blue!3, above=6mm of c] (t) {\emph{Teacher}\\ResNet-18};
+  \node[det, below=6mm of b, minimum width=50mm] (emb) {\emph{Embeddings} de entrenamiento, validación y prueba};
+  \node[det, below=5mm of emb, xshift=-14mm] (maha) {Mahalanobis\\por categoría};
+  \node[det, below=5mm of emb, xshift=14mm] (rec) {Reconstrucción /\\euclidiana (C)};
+  \node[res, below=5mm of maha, xshift=14mm, minimum width=50mm] (eval) {AUROC, umbrales por percentil, DBSCAN};
+  \draw[->] (datos) -- (a);
+  \draw[->] (datos) -- (b);
+  \draw[->] (datos) -- (c);
+  \draw[->, dashed] (t) -| (b);
+  \draw[->] (a) -- (emb);
+  \draw[->] (b) -- (emb);
+  \draw[->] (c) -- (emb);
+  \draw[->] (emb) -- (maha);
+  \draw[->] (emb) -- (rec);
+  \draw[->] (maha) -- (eval);
+  \draw[->] (rec) -- (eval);
+\end{tikzpicture}
+\caption{Procedimiento experimental. La línea punteada indica que el \emph{teacher} guía el
+entrenamiento del modelo B.}
+\label{fig:flujo}
+\end{figure}
+
+% =====================================================================
+\section{Diseño experimental}
+\label{sec:diseno}
+% Responsable: todos
+Cada modelo se entrenó con varias combinaciones de hiperparámetros:
+\begin{itemize}
+  \item \textbf{Modelo A}: cuatro combinaciones que varían un hiperparámetro a la vez respecto
+        de la base (tasa $10^{-3}$, lote 32, \emph{weight decay} $10^{-4}$): tasa $3\times10^{-4}$,
+        lote 64 y \emph{weight decay} $10^{-2}$.
+  \item \textbf{Modelo B}: seis combinaciones de temperatura $T\in\{2,4,6\}$, peso
+        $\alpha\in\{0.5,0.7,0.9\}$ y tasa de aprendizaje, con $\beta=1$.
+  \item \textbf{Modelo C}: tres combinaciones de dimensión latente $z$, profundidad $d$ y tasa de
+        aprendizaje, con lotes de 4 imágenes.
+\end{itemize}
+Como los clasificadores alcanzan una exactitud perfecta, la pérdida de validación no distingue
+entre combinaciones. Por eso, en A y B se eligió el punto de control con el mayor AUROC medio por
+categoría, el mismo criterio para ambos modelos. En C se eligió el de menor error de
+reconstrucción en validación. Como no hay imágenes defectuosas fuera del conjunto de prueba, la
+selección de A y B usa ese conjunto y el AUROC de los modelos elegidos es una estimación
+optimista (Sección~\ref{sec:discusion}).
+
+% =====================================================================
+\section{Resultados}
+\label{sec:resultados}
+
+\subsection{Entrenamiento de los clasificadores}
+% Responsable: A
+Las cuatro combinaciones del modelo A, las seis del modelo B y el \emph{teacher} alcanzaron una
+exactitud y un F1 de 1.0 en la clasificación de las diez categorías en prueba, tanto en imágenes
+normales como en defectuosas: un defecto no cambia la categoría que la red asigna a la pieza.
+El Cuadro~\ref{tab:modeloA} resume el modelo A. La tasa de $3\times10^{-4}$ necesitó más épocas
+(26 frente a 15--18) y casi el doble de tiempo, pero obtuvo la menor pérdida de prueba y el mayor
+AUROC.
+
+\begin{table}[t]
+\centering
+\caption{Combinaciones del modelo A. AUROC con Mahalanobis sobre el \emph{embedding}}
+\label{tab:modeloA}
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+\textbf{Tasa} & \textbf{Lote} & \textbf{WD} & \textbf{Épocas} & \textbf{Pérdida prueba} &
+\textbf{AUROC global} & \textbf{AUROC medio} \\
+\midrule
+$10^{-3}$            & 32 & $10^{-4}$ & 15 & $1.0\times10^{-4}$ & 0.586 & 0.677 \\
+$\mathbf{3\times10^{-4}}$ & 32 & $10^{-4}$ & 26 & $\mathbf{7.5\times10^{-5}}$ & \textbf{0.620} & \textbf{0.713} \\
+$10^{-3}$            & 64 & $10^{-4}$ & 18 & $7.7\times10^{-5}$ & 0.615 & 0.703 \\
+$10^{-3}$            & 32 & $10^{-2}$ & 18 & $1.6\times10^{-4}$ & 0.591 & 0.686 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+En las curvas de entrenamiento de las cuatro combinaciones, la pérdida de validación queda por debajo de la de entrenamiento, porque el \emph{dropout} y el
+aumento de datos solo actúan al entrenar; no se observa sobreajuste. Con tasa $10^{-3}$, la
+pérdida de validación presenta picos después de su mínimo: su valor máximo posterior llega a ser
+65, 326 y 1\,143 veces el mínimo para la base, el lote de 64 y el \emph{weight decay} de
+$10^{-2}$, frente a 1.1 veces con tasa $3\times10^{-4}$. Los picos son grandes en proporción
+porque el mínimo es del orden de $10^{-5}$.
+
+En el modelo B, todas las combinaciones convergieron a una entropía cruzada de validación del
+orden de $10^{-5}$. Las de $T=2$ usaron las 50 épocas y las demás se detuvieron en la 39.
+
+\subsection{Reconstrucción del autoencoder}
+% Responsable: C
+El Cuadro~\ref{tab:modeloC} resume el modelo C. La configuración más pequeña ($z=64$, $d=3$,
+0.30~M de parámetros) obtuvo el menor error de validación. En las tres, la pérdida de validación
+de la última época quedó entre 42 y 60\,\% por encima de su mínimo, por lo que se conservó el
+punto de control del mínimo. En las reconstrucciones de validación, $z=64$
+conserva la estructura global de la pieza; $z=128$ distorsiona los bordes y $z=256$ introduce
+desviaciones de color en la región central.
+
+\begin{table}[t]
+\centering
+\caption{Combinaciones del modelo C (16 canales en el primer nivel)}
+\label{tab:modeloC}
+\footnotesize
+\begin{tabular}{@{}cccccc@{}}
+\toprule
+$z$ & $d$ & \textbf{Tasa} & \textbf{Parámetros} & \textbf{Mejor época} & \textbf{MSE valid.} \\
+\midrule
+\textbf{64} & \textbf{3} & $\mathbf{10^{-3}}$ & \textbf{0.30~M} & \textbf{27 de 34} & \textbf{0.00334} \\
+128 & 4 & $3\times10^{-4}$ & 1.23~M & 17 de 24 & 0.00746 \\
+256 & 5 & $10^{-4}$ & 4.92~M & 26 de 33 & 0.01133 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Detección de anomalías}
+% Responsable: B y C
+El Cuadro~\ref{tab:destilado} muestra el efecto del destilado sobre la detección. Las seis
+combinaciones del modelo B superan al modelo A en AUROC medio por categoría (entre 0.727 y 0.760,
+frente a 0.713) y en AUROC global (entre 0.624 y 0.645, frente a 0.620). La mejor por el criterio
+de selección es $T=2$, $\alpha=0.5$; las de $T=4$ y $T=6$ obtienen un AUROC global algo mayor
+(hasta 0.645) con un AUROC medio menor.
+
+\begin{table}[t]
+\centering
+\caption{Combinaciones del modelo B frente al modelo A y al \emph{teacher}}
+\label{tab:destilado}
+\footnotesize
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+\textbf{Modelo} & $T$ & $\alpha$ & \textbf{Tasa} & \textbf{AUROC global} & \textbf{AUROC medio} \\
+\midrule
+A                  & -- & --  & $3\times10^{-4}$ & 0.620 & 0.713 \\
+B                  & 2  & 0.9 & $10^{-3}$ & 0.624 & 0.738 \\
+\textbf{B}         & \textbf{2} & \textbf{0.5} & $\mathbf{10^{-3}}$ & \textbf{0.633} & \textbf{0.760} \\
+B                  & 4  & 0.7 & $10^{-3}$ & 0.645 & 0.748 \\
+B                  & 4  & 0.7 & $3\times10^{-4}$ & 0.630 & 0.727 \\
+B                  & 6  & 0.5 & $10^{-3}$ & 0.643 & 0.748 \\
+B                  & 6  & 0.9 & $10^{-3}$ & 0.645 & 0.744 \\
+\midrule
+\emph{Teacher}     & -- & --  & $10^{-4}$ & 0.849 & 0.881 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+El Cuadro~\ref{tab:porcategoria} y la Fig.~\ref{fig:auroc} detallan el AUROC por categoría. El
+destilado mejora sobre todo \emph{leather} (de 0.318 a 0.499), \emph{bottle} (de 0.809 a 0.891) y
+\emph{hazelnut} (de 0.699 a 0.762), y empeora levemente \emph{cable} y \emph{wood}. En
+\emph{carpet} y \emph{leather}, A y B quedan por debajo o al nivel del azar, mientras que el
+\emph{teacher} alcanza 0.697 y 0.865. El modelo C no superó el azar con el error de
+reconstrucción (AUROC global de 0.468) y obtuvo 0.577 con la distancia euclidiana; solo en
+\emph{hazelnut} y \emph{wood} su error de reconstrucción supera 0.77.
+
+\begin{table}[t]
+\centering
+\caption{AUROC por categoría en prueba}
+\label{tab:porcategoria}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+ & \multicolumn{3}{c}{\textbf{Mahalanobis}} & \multicolumn{2}{c}{\textbf{Modelo C}} \\
+\cmidrule(lr){2-4}\cmidrule(l){5-6}
+\textbf{Categoría} & \textbf{A} & \textbf{B} & \textbf{\emph{Teacher}} & \textbf{Euclid.} & \textbf{Reconst.} \\
+\midrule
+\emph{bottle}     & 0.809 & 0.891 & 0.994 & 0.756 & 0.349 \\
+\emph{cable}      & 0.800 & 0.782 & 0.855 & 0.541 & 0.525 \\
+\emph{capsule}    & 0.753 & 0.760 & 0.855 & 0.532 & 0.202 \\
+\emph{hazelnut}   & 0.699 & 0.762 & 0.960 & 0.656 & 0.782 \\
+\emph{metal\_nut} & 0.804 & 0.817 & 0.916 & 0.394 & 0.620 \\
+\emph{pill}       & 0.808 & 0.845 & 0.841 & 0.301 & 0.534 \\
+\emph{transistor} & 0.761 & 0.821 & 0.877 & 0.495 & 0.400 \\
+\emph{carpet}     & 0.384 & 0.439 & 0.697 & 0.447 & 0.320 \\
+\emph{leather}    & 0.318 & 0.499 & 0.865 & 0.499 & 0.285 \\
+\emph{wood}       & 0.994 & 0.987 & 0.951 & 0.666 & 0.774 \\
+\midrule
+\textbf{Media}    & 0.713 & \textbf{0.760} & 0.881 & 0.529 & 0.479 \\
+\textbf{Global}   & 0.620 & \textbf{0.633} & 0.849 & 0.577 & 0.468 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.85\textwidth]{abc_auroc_por_clase.png}
+\caption{AUROC por categoría de los modelos seleccionados: A y B con Mahalanobis, y C con error de
+reconstrucción y con distancia euclidiana. La línea punteada marca el azar. Registrado en Weights
+\& Biases.}
+\label{fig:auroc}
+\end{figure*}
+
+La Fig.~\ref{fig:roc} muestra las curvas ROC globales. B tiene la mayor área y la mayor
+precisión media (0.813, frente a 0.800 de A, 0.781 de C con distancia euclidiana y 0.696 con
+reconstrucción). Las curvas de A y B casi se superponen: B queda levemente por encima con tasas
+de falsos positivos entre 0.2 y 0.6, y ambas se alejan de la diagonal sobre todo en ese tramo,
+donde detectan cerca del 60--70\,\% de los defectos con un 30--40\,\% de falsos positivos. La
+curva del error de reconstrucción queda por debajo de la diagonal en casi todo el rango. La
+ventaja global del destilado es pequeña; su mejora se concentra en categorías concretas
+(Fig.~\ref{fig:auroc}).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{abc_roc.png}
+\caption{Curvas ROC en prueba de los modelos seleccionados A, B y C, sin umbral. Registrado en
+Weights \& Biases.}
+\label{fig:roc}
+\end{figure}
+
+\subsection{Eficiencia}
+% Responsable: B
+El Cuadro~\ref{tab:eficiencia} compara el costo de inferencia, medido como la mediana de 100
+repeticiones con entrada de $224\times224$. A y B tienen el mismo costo, porque comparten
+arquitectura. Frente al \emph{teacher}, el \emph{student} tiene 15.6 veces menos parámetros,
+ocupa 2.9~MB en lugar de 44.7~MB, requiere 1.8 veces menos operaciones y es 1.9 veces más rápido
+en CPU y 2.9 veces en GPU con una imagen por lote.
+
+\begin{table}[t]
+\centering
+\caption{Costo de inferencia y calidad de detección}
+\label{tab:eficiencia}
+\footnotesize
+\begin{tabular}{@{}lccc@{}}
+\toprule
+\textbf{Métrica} & \textbf{A} & \textbf{B} & \textbf{\emph{Teacher}} \\
+\midrule
+Parámetros                    & 0.72~M & 0.72~M & 11.18~M \\
+Tamaño (MB)                   & 2.9    & 2.9    & 44.7 \\
+Multiplicaciones-sumas (G)    & 0.99   & 0.99   & 1.81 \\
+Dimensión del \emph{embedding}& 128    & 128    & 512 \\
+Latencia CPU, lote 1 (ms)     & 30.0   & 29.0   & 54.1 \\
+Latencia GPU, lote 1 (ms)     & 1.36   & 1.36   & 3.92 \\
+Latencia GPU, lote 32 (ms)    & 18.3   & 18.2   & 26.8 \\
+\midrule
+AUROC medio por categoría     & 0.713  & 0.760  & 0.881 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Elección del umbral}
+% Responsable: B
+El Cuadro~\ref{tab:umbral} muestra el efecto del percentil del umbral. Al pasar del percentil 90
+al 99, la precisión sube y la tasa de falsos positivos baja, a costa de la exhaustividad. Con el
+percentil 90, B detecta el 63.7\,\% de los defectos con 38.1\,\% de falsos positivos, frente al
+83.3\,\% y 32.9\,\% del \emph{teacher}. El umbral es global: en \emph{carpet} y \emph{leather} las
+imágenes normales de prueba superan el umbral en todos los percentiles (tasa de falsos positivos
+de 1.0 para A y B), mientras que en \emph{capsule} y \emph{pill} menos del 25\,\% de los defectos
+lo supera.
+
+\begin{table}[t]
+\centering
+\caption{Detección con umbral por percentil de los puntajes normales de validación}
+\label{tab:umbral}
+\footnotesize
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+\textbf{Modelo} & $p$ & $\tau_p$ & \textbf{Precisión} & \textbf{Exhaust.} & \textbf{F1} & \textbf{FPR} \\
+\midrule
+\multirow{3}{*}{A} & 90 & 7.21 & 0.799 & 0.636 & 0.708 & 0.415 \\
+                   & 95 & 7.96 & 0.819 & 0.581 & 0.680 & 0.332 \\
+                   & 99 & 9.26 & 0.829 & 0.504 & 0.627 & 0.268 \\
+\midrule
+\multirow{3}{*}{B} & 90 & 9.46 & 0.812 & 0.637 & 0.714 & 0.381 \\
+                   & 95 & 10.66 & 0.840 & 0.570 & 0.679 & 0.280 \\
+                   & 99 & 12.69 & 0.839 & 0.471 & 0.603 & 0.235 \\
+\midrule
+\multirow{3}{*}{\emph{Teacher}} & 90 & 23.92 & 0.867 & 0.833 & 0.850 & 0.329 \\
+                   & 95 & 25.70 & 0.904 & 0.746 & 0.817 & 0.204 \\
+                   & 99 & 28.42 & 0.922 & 0.600 & 0.727 & 0.131 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Agrupamiento con DBSCAN}
+% Responsable: C
+El análisis se hizo con los \emph{embeddings} de prueba del modelo B, el de mejor detección entre
+los modelos pequeños. Las dos primeras componentes principales explican el 34.6\,\% de la
+varianza. El Cuadro~\ref{tab:dbscan} resume la configuración elegida en cada proyección, y la
+Fig.~\ref{fig:dbscan} compara la etiqueta real con el ruido de DBSCAN.
+
+\begin{table}[t]
+\centering
+\caption{DBSCAN sobre los \emph{embeddings} de prueba del modelo B (ruido = anomalía)}
+\label{tab:dbscan}
+\footnotesize
+\begin{tabular}{@{}lcc@{}}
+\toprule
+\textbf{Métrica} & \textbf{PCA 2D} & \textbf{t-SNE 2D} \\
+\midrule
+$\varepsilon$ / \emph{min\_samples} & 0.242 / 10 & 1.951 / 10 \\
+Grupos                         & 10     & 17 \\
+Puntos de ruido                & 63 (5.4\,\%) & 9 (0.8\,\%) \\
+Precisión                      & 0.905  & 1.000 \\
+Exhaustividad                  & 0.067  & 0.011 \\
+F1                             & 0.125  & 0.021 \\
+Exactitud balanceada           & 0.524  & 0.505 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Ambas proyecciones forman un grupo por categoría: en PCA, DBSCAN encuentra diez grupos, uno por
+categoría, y en t-SNE diecisiete, porque algunas categorías se dividen. Casi todo lo que DBSCAN
+marca como ruido es efectivamente defectuoso (precisión de 0.905 y 1.0), pero recupera menos del
+7\,\% de los defectos: las imágenes defectuosas quedan dentro del grupo de su categoría o en su
+borde, no aisladas. Al aumentar $\varepsilon$ el ruido disminuye rápidamente (de 12.1\,\% a
+0.7\,\% en PCA con \emph{min\_samples} de 10), lo que confirma que la estructura dominante del
+espacio es la categoría y no la presencia de un defecto.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.8\textwidth]{dbscan_proyecciones.png}
+\caption{Proyecciones PCA y t-SNE de los \emph{embeddings} de prueba del modelo B. Arriba,
+etiqueta real (rojo: defecto); abajo, ruido detectado por DBSCAN (rojo). Registrado en Weights \&
+Biases.}
+\label{fig:dbscan}
+\end{figure*}
+
+% =====================================================================
+\section{Discusión}
+\label{sec:discusion}
+% Responsable: todos
+\textbf{La hipótesis del destilado se cumple solo en parte.} En la clasificación de categorías,
+el \emph{student} iguala al \emph{teacher} (exactitud de 1.0) con 15.6 veces menos parámetros y
+la mitad de la latencia. En la detección de anomalías, que es el problema de interés, el
+destilado mejora al modelo entrenado desde cero en las seis combinaciones probadas
+(+4.7 puntos de AUROC medio en la mejor) sin ningún costo adicional de inferencia, pero queda
+12.1 puntos por debajo del \emph{teacher}. El \emph{student} hereda parte de la representación,
+sobre todo por la imitación de \texttt{layer2}, pero su capacidad no alcanza para reproducir las
+características que el \emph{teacher} aprendió en ImageNet.
+
+\textbf{Exactitud perfecta, detección moderada.} La clasificación entre diez categorías es un
+objetivo demasiado fácil: la red puede resolverlo con rasgos globales (forma, color) que no
+cambian cuando la pieza tiene un defecto pequeño. Por eso la exactitud no permitió elegir entre
+combinaciones y fue necesario usar el AUROC como criterio.
+
+\textbf{Las texturas.} En \emph{carpet} y \emph{leather}, A y B quedan al nivel del azar o por
+debajo, y con el umbral global todas sus imágenes normales se clasifican como anómalas. Estas
+categorías son homogéneas y sus defectos ocupan menos del 1\,\% de la imagen
+(Sección~\ref{sec:datos}); el promedio espacial global del \emph{embedding} diluye esa señal local.
+El \emph{teacher}, preentrenado con millones de imágenes, sí distingue texturas finas. Los
+métodos por parches~\cite{defard2021padim,roth2022patchcore} atacan precisamente este problema.
+
+\textbf{El autoencoder reconstruye los defectos.} Con conexiones de salto, la U-Net puede copiar
+detalles de la entrada a la salida, por lo que también reconstruye bien las regiones defectuosas
+y el error de reconstrucción deja de separar ambos casos~\cite{gong2019memae}. Su AUROC global
+de 0.468 indica que, en promedio, las imágenes defectuosas se reconstruyeron incluso mejor que
+las normales. El menor error de validación no garantizó una mejor detección.
+
+\textbf{Limitaciones.} La selección de A y B usó el conjunto de prueba, por lo que su AUROC es
+optimista; los resultados provienen de una sola semilla por combinación; y el umbral es global,
+aunque la escala de las distancias varía entre categorías.
+
+% =====================================================================
+\section{Conclusiones}
+\label{sec:conclusiones}
+% Responsable: todos
+Se compararon tres modelos entrenados solo con imágenes normales para detectar defectos en diez
+categorías de MVTec AD. El destilado con imitación de características mejoró de forma consistente
+la detección del modelo pequeño frente al entrenamiento desde cero, con el mismo costo de
+inferencia, pero el \emph{teacher} siguió siendo claramente superior (AUROC medio de 0.881 frente
+a 0.760). El autoencoder U-Net no detectó anomalías mediante su error de reconstrucción, y el
+agrupamiento con DBSCAN mostró que el espacio de \emph{embeddings} se organiza por categoría y no
+aísla los defectos.
+
+Como trabajo futuro se propone: usar características por parches en lugar de un único vector por
+imagen; reservar un subconjunto de validación con defectos para elegir modelos sin usar el de
+prueba; fijar umbrales por categoría; repetir los entrenamientos con varias semillas; y limitar
+las conexiones de salto del autoencoder o añadirle una memoria de patrones
+normales~\cite{gong2019memae}.
+
+% =====================================================================
+\appendices
+\section{Reproducibilidad}
+\label{sec:repro}
+% Responsable: C
+Se usó Python 3.14 con las dependencias de \texttt{requirements.txt}. La clave de Weights \&
+Biases se lee de un archivo \texttt{.env}. Los pasos son:
+\begin{lstlisting}
+# 1. Entorno
+python -m venv .venv
+.venv/Scripts/python -m pip install -r requirements.txt
+
+# 2. Datos: 10 categorias de MVTec AD a 224 x 224
+.venv/Scripts/python src/data/prepare_mvtec.py --src <archivos .tar.xz>
+
+# 3. Entrenamiento (cada corrida se registra en W&B)
+.venv/Scripts/python src/train.py model=cnn_scratch optimizer.lr=3e-4
+.venv/Scripts/python src/train.py model=teacher_resnet18 optimizer.lr=1e-4
+.venv/Scripts/python src/train.py model=cnn_distill model.temperature=2 model.alpha=0.5 model.teacher_ref=model-hoy9ypmt:best
+.venv/Scripts/python src/train.py model=unet_ae model.z_dim=64 model.depth=3 model.base_channels=16 data.batch_size=4
+
+# Varias combinaciones en una sola llamada
+.venv/Scripts/python src/train.py -m model=cnn_scratch optimizer.lr=1e-3,3e-4
+\end{lstlisting}
+Los cuadernos de análisis descargan los mejores puntos de control desde Weights \& Biases. Los
+identificadores de las corridas seleccionadas son \texttt{5kwo0wyu} (A), \texttt{ptb23et6} (B),
+\texttt{hoy9ypmt} (\emph{teacher}) y \texttt{5hoj5rpf} (C).
+
+% =====================================================================
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+
+\end{document}
