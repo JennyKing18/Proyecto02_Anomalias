@@ -68,9 +68,9 @@ Cada persona entrena **≥ 3 combinaciones de hiperparámetros** de su modelo (r
 | 25 | 29 nov | C | Notebook `04_anomalias.ipynb`: extraer embeddings de los mejores A, B, C y calcular scores en test | `load_model()` desde W&B, `extract_embeddings()`, `log_figure()` | Tener los scores de los 3 modelos en un mismo formato | ✅ |
 | 26 | 29 nov | B | Estudio de umbral (percentiles 90/95/99) y métricas AUROC, F1, precisión, recall, matriz de confusión por clase | scikit-learn metrics | Definir cómo se clasifica anomalía vs normal (notebooks/06_evaluacion_A_vs_B.ipynb; run `evaluacion_A_vs_B`) | ✅ |
 | 27 | 29 nov | C | Script `src/clustering/dbscan.py`: PCA y t-SNE + búsqueda de `eps` / `min_samples` (k-distance plot) | scikit-learn `PCA`, `TSNE`, `DBSCAN` | Preparar el análisis de outliers no supervisado | ✅ |
-| 28 | 30 nov | C | Tabla comparativa final de detección + curvas ROC de A, B y C; elegir el mejor modelo | matplotlib, pandas | Comparación de mejores modelos (rúbrica) | \[ \] |
+| 28 | 30 nov | C | Tabla comparativa final de detección + curvas ROC de A, B y C; elegir el mejor modelo | matplotlib, pandas | Comparación de mejores modelos (rúbrica) | ✅ |
 | 29 | 30 nov | B | Generar figuras/tablas finales de eficiencia y desempeño para el informe | matplotlib → W&B (`log_figure`, `log_table`) | Material visual listo para el informe (notebooks/06_evaluacion_A_vs_B.ipynb; run `evaluacion_A_vs_B`) | ✅ |
-| 30 | 30 nov | C | Aplicar DBSCAN a los embeddings de test del mejor modelo; comparar ruido vs etiquetas reales (PCA vs t-SNE) | Notebook `05_dbscan.ipynb` | Análisis visual y cuantitativo de outliers | \[ \] |
+| 30 | 30 nov | C | Aplicar DBSCAN a los embeddings de test del mejor modelo; comparar ruido vs etiquetas reales (PCA vs t-SNE) | Notebook `05_dbscan.ipynb` | Análisis visual y cuantitativo de outliers (run W&B `pvnh1sx7`; artifact `dbscan-test-model-b`) | ✅ |
 
 ### Fase 4 — Informe y entrega (1–3 dic)
 
